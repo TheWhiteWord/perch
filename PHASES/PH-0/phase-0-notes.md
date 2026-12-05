@@ -144,3 +144,32 @@ Critical findings, deviations and issues by task. Append under the affected task
   nothing — the server-side kwargs merge needs exactly that).
 - llama-swap was again run manually per test and stopped after; nothing starts
   it persistently (unchanged from Task 2).
+
+### Task 3 addendum — CUDA toolchain + runtime consolidation (user-directed, session of 2026-12-05)
+
+- **Official CUDA 12.9 toolkit installed** via NVIDIA's ubuntu2404 apt repo
+  (cuda-keyring + `cuda-toolkit-12-9`): nvcc at `/usr/local/cuda-12.9/bin`,
+  `/usr/local/cuda` managed by alternatives. Chosen to exactly match the
+  cuda-libs wheels (12.9) and stay within the driver's capability (580.119.02,
+  CUDA 13.0-capable). **Driver untouched** — Pop's `nvidia-driver-580-open`
+  remains the only driver; the toolkit meta-package pulls no driver packages.
+- **`libnccl2` 2.32.7-1+cuda12.9 installed** from the same NVIDIA repo: it is
+  not part of the toolkit and `audiocpp_server` hard-links `libnccl.so.2`
+  (verified via ldd). Lands on the system default path — no config entry.
+  llama-server itself needs only cudart/cublas (verified).
+- **Runtime consolidated onto the toolkit (user decision):** all seven
+  `LD_LIBRARY_PATH` env blocks in the swap config (4 LLM + 3 audio entries)
+  now point at `/usr/local/cuda-12.9/lib64` — one canonical CUDA install, no
+  duplicate lib copies, no version drift between build and runtime.
+  Re-verified live through swap: embedding (768-dim), qwen-27B-Q2 chat
+  (thinking default-on, `reasoning_effort:"none"` → off), pocket_tts
+  (2.4 s wav). Artifacts: `tests/inference/llms/t3-*toolkit*.json`,
+  `tests/inference/audio/tts/t3-toolkit-runtime-pocketspeech.wav`.
+- **`cuda-libs` venv kept on disk as the revert path** (like
+  `llama-swap.v197.bak`): remove it only after the llama.cpp rebuild and its
+  checks pass. Revert = point the config's LD_LIBRARY_PATH lines back to the
+  venv wheel dirs. Toolchain probing venv `cuda-build` was deleted same day.
+- **Affects the upcoming llama.cpp upgrade (unblocked):** build toolchain is
+  now `/usr/local/cuda-12.9` (nvcc 12.9.86); build against the same version
+  the runtime serves. Task 2's "no system CUDA toolkit exists" finding is
+  superseded from this point on.
