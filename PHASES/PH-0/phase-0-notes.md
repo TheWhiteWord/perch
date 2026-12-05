@@ -23,3 +23,47 @@ Critical findings, deviations and issues by task. Append under the affected task
   never exercised against a live config — first real start happens in Task 2.
 - UV environment skeleton created at the repo root (`pyproject.toml`, `uv.lock`, `.venv/`
   with CPython 3.14.9, no dependencies). First task needing Python deps adds them there.
+
+---
+
+## Task 2 — Audio models under swap
+
+- **All three audio models work through swap** (pocket_tts CPU, qwen3_asr CPU,
+  qwen3_tts GPU BF16): routing by model id verified live for `/v1/audio/speech` and
+  `/v1/audio/transcriptions`. Artifacts in `tests/inference/audio/{tts,stt}/`.
+- ⚠ **CUDA runtime libs are required by every CUDA-linked backend, and no system
+  CUDA toolkit exists.** `audiocpp_server` needs them even for `--backend cpu`;
+  `llama-server` needs them too (verified: it fails in a clean environment).
+  Fix in place for audio models: `/mnt/AI/AI_Runtimes/cuda-libs/.venv` (uv venv with
+  nvidia cu12 wheels: cublas, cuda-runtime, cufft, nccl, nvrtc, nvjitlink), referenced
+  via `LD_LIBRARY_PATH` in each model's `env`. **Affects Task 4 and Task 5: the
+  pre-existing LLM entries (`qwen-27B-Q2`, `qwen-27B-IQ4`, `glm46v-vision`,
+  `embedding`) do not have this env yet — under a cleanly-started llama-swap they
+  will fail to start until the same `LD_LIBRARY_PATH` is added to their entries.**
+- **Config shape (in `/mnt/AI/AI_Runtimes/llama-swap/config.yaml`):** new models
+  `pocket_tts`, `qwen3_asr`, `qwen3_tts`; new persistent non-exclusive `Audio` group
+  (CPU models coexist with the LLM and survive exclusive loads); `qwen3_tts` added to
+  the `Exclusive` group (mutual eviction with the LLMs — a ~4 GiB GPU model cannot
+  share the 16 GiB card with ~10-15 GiB LLMs). Layout: one audiocpp_server process
+  per model (the runtime can host multiple models per process — tested — but swap's
+  unit is the model entry).
+- **Model-id convention:** swap model ids match the audiocpp family ids
+  (`pocket_tts`, `qwen3_asr`, `qwen3_tts`), so request bodies need no rewriting and
+  `useModelName` is unnecessary. Hermes (Task 4) can use these ids directly.
+- **Deviation (user decision):** 2a uses the **full PocketTTS**
+  (`pocket_tts` family, `pocket-tts-english-q8_0.gguf`), not the Small family that
+  `docs/audio.cpp/models/pocket_tts.md` documents — the Small package is not on disk.
+  Source of truth for it is `model_specs/pocket_tts.json`. The phase doc's pointer to
+  `pocket_tts.md` is stale for this model.
+- **audio.cpp is version 0.9.7** (server reports `backends: cpu,cuda`). The
+  `model_specs/` folder on disk matches the installed server build — prefer it over
+  upstream docs when in doubt.
+- `tests/inference/audio/samples/voice_recording.wav` is 16.4 s mono 44.1 kHz;
+  qwen3_asr accepted it without pre-resampling. Its transcript (for future
+  regression eyeballing): "This is a test to see if the TTS model records perfectly
+  my voice and understands what I'm saying. Do my pretty heavy Italian accent.
+  Very good."
+- llama-swap was run manually per test and stopped after; nothing is set up to start
+  it persistently yet (systemd or otherwise). How swap gets started at boot is
+  **not decided anywhere in phase 0** — Task 5 only checks the kill/start behavior
+  from one place.
