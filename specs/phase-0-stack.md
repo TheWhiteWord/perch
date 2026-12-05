@@ -28,7 +28,8 @@ we do not design around it.
 - audio.cpp configs exist as A/B test files only (`ab-server-bf16.json`, `ab-pocket.json`,
   `ab-asr.json`), each its own server on ports 8189/8190/8191. Separate servers per mode is
   an artifact of testing, not a requirement.
-- Toolbox API currently fronts swap at `:8000`; the plugin points at `:8000`.
+- Hermes currently reaches inference through a custom provider named `Toolbox` at `:8000`,
+  with TTS via a command wrapper from the same plugin. Both go in Task 4.
 
 ## Model inventory to place under swap
 
@@ -53,7 +54,9 @@ with the LLM.
 - Qwen TTS **BF16**, not Q8 — Q8 measured "too mechanical" by ear.
 - Pocket-TTS **must** stay CPU-only.
 - ASR is Qwen3-ASR 0.6B Q8 (WER 5.9% vs whisper 14.7% on the user's own accent).
-- Do not remove or rewrite the old Toolbox repo. It is reference.
+- Do not remove or rewrite the old Toolbox repo on disk. It is reference.
+- Hermes itself is cleaned in Task 4 — the plugin is unregistered and its config keys are
+  deleted, not adapted.
 - Additive first; a revert path must exist at every step.
 - **No coordination design.** If swap needs a knob to make something work, set it as swap's
   docs say and move on. Do not build a layer over it.

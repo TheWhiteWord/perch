@@ -56,18 +56,33 @@ Copy it, do not tune it. If swap does not evict ComfyUI on its own, that is fine
 
 ---
 
-## Task 4 — Retire the Toolbox API from the inference path
+## Task 4 — Remove the Toolbox from Hermes
 
-**Do:** point the Hermes custom provider directly at swap (`127.0.0.1:8080`), or keep `:8000`
-if the Toolbox still provides something wanted. **Decision required** — do not assume.
+**Do:** start with a clean slate. Nothing from the old implementation is to be preserved,
+and **nothing is to be inferred from how it worked** — no copying its provider shape, its
+command-wrapper TTS, its image settings. Read Hermes's own docs for the correct way to do
+each thing, and do it that way.
 
-If retiring: the plugin's tool endpoints must keep working, which means the plugin needs its
-own path to whatever it used the Toolbox API for. Verify per tool before removing anything.
+Remove, in this order:
 
-**Check:** Hermes chat works with the Toolbox API stopped. Every plugin tool still returns
-the same result as before.
+1. Plugin: drop `toolbox` from `plugins.enabled` and its `plugins.entries` block.
+   Move `~/.hermes/plugins/toolbox` out of the tree (keep it — it is reference, not in use).
+2. TTS: `tts.provider: toolbox-pocket` / `tts.streaming.provider: toolbox` and the entire
+   `tts.providers.*` command-wrapper config. Replace with whatever Hermes supports natively
+   once audio lives under swap.
+3. Custom provider `Toolbox` pointing at `:8000` — repoint at swap, or replace it with
+   Hermes's own llama-swap/OpenAI-compatible provider if one exists. **Check Hermes's docs,
+   do not assume the custom-provider shape is right.**
+4. `tts_toolbox`, `toolbox_images` config keys and any `known_plugin_toolsets` entry.
 
-**Revert:** restart the Toolbox API, restore the provider URL.
+**Check:** `hermes` starts with no `toolbox` references left in `config.yaml`
+(`grep -i toolbox ~/.hermes/config.yaml` → empty). Chat, TTS and STT work through the new
+path. No orphan skill/toolset entries in the tool list.
+
+**Revert:** restore `config.yaml` from the pre-task copy and move the plugin directory back.
+
+⚠ Before deleting anything, snapshot `~/.hermes/config.yaml` — this is the one task that
+edits live user config, and it touches TTS, STT and providers at once.
 
 ---
 
