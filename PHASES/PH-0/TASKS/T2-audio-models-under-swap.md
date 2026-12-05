@@ -129,6 +129,25 @@ two-model config served both models without a restart, so the runtime supports
 per-backend — but under llama-swap the model entry is the unit of routing and
 accounting, so per-model entries are the correct shape (details in the checklist above).
 
+## Follow-up (2026-12-05) — per-request voice selection
+
+The hardcoded voices are defaults only; both TTS models accept a per-request `voice`
+in the `/v1/audio/speech` body (verified live through swap):
+
+- **pocket_tts**: any of the 26 packaged embedding voices (`alba` default;
+  `michael`, `vera`, ... tested). No config change was needed.
+- **qwen3_tts**: added `--voice-dir .../voices` to the cmd so named reference voices
+  resolve (`/v1/audio/voices` now lists `bella`, `clara`). Per-request selection:
+  `"voice": "clara"` + `"reference_text": "<transcript>"` (full ICL clone) or
+  `"voice": "clara", "x_vector_only_mode": true` (speaker-embedding only, no
+  transcript). The server does **not** auto-pair `<name>.txt` with `<name>.wav` —
+  the transcript travels per request. Adding a voice = drop `<name>.wav` +
+  `<name>.txt` in the voices folder, request with the name (+ transcript for ICL).
+
+Caveat (verified): swap has no `capabilities.voices` override set, so
+`/v1/audio/voices?model=...` is answered by the upstream server and **starts the
+model** to do so.
+
 ## Final Brief
 
 Done. All three audio models are under llama-swap v279 and verified end-to-end through
