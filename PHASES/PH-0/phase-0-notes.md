@@ -173,3 +173,37 @@ Critical findings, deviations and issues by task. Append under the affected task
   now `/usr/local/cuda-12.9` (nvcc 12.9.86); build against the same version
   the runtime serves. Task 2's "no system CUDA toolkit exists" finding is
   superseded from this point on.
+
+---
+
+## Task 3.5 — llama.cpp upgrade to b13019
+
+- **llama.cpp is now release b13019** (`7f6ead10`, 2026-12-06), built with the official
+  CUDA 12.9 toolkit in a versioned worktree `/mnt/AI/AI_Runtimes/llama.cpp-b13019/`
+  (589/589 targets, zero errors, arch pinned to the GPU's 8.9). The four LLM entry
+  `cmd` paths in the swap config point at its `build/bin/llama-server`; audio entries
+  are untouched. **The old checkout and binary stay in place as the revert** — point
+  the cmd paths back to `llama.cpp/build/bin/llama-server` and `git worktree remove`
+  the new dir. System build tools `cmake`/`ninja-build` installed via apt.
+- **Full Task 3 suite re-verified on the new build through swap**: embedding 768 dims;
+  Qwen Q2 thinking default-on, `reasoning_effort:"none"` → off (MTP draft model loads);
+  GLM both states; no think tags in `content`. The Task 3 filter design (inject
+  nothing, strip nothing) needed zero changes. Artifacts:
+  `tests/inference/llms/t3.5-b13019-*.json`.
+- ⚠ **Graded `reasoning_effort` now works on Qwen3.8 and rejects out-of-vocabulary
+  levels.** Verified live: `low` → 200 with template reasoning instructions applied;
+  `minimal`/`max` → **400** ("not supported by the chat template, supported levels:
+  xhigh (default), medium, low"). GLM-4.6V unchanged (on/off only). **Affects Task 5**:
+  Hermes's custom profile declares the full OpenAI-compat ladder
+  (`none,minimal,low,medium,high,xhigh,max`) — after wiring Hermes to swap directly,
+  its effort selector can produce 400s on the Qwen models for `minimal`/`max`; if that
+  matters, narrow the declared effort set in the Hermes provider config (client-side
+  concern, no swap-side route).
+- **`cuda-libs` venv deleted** (2026-12-05 session): its retention condition —
+  the rebuild passing all checks — is met. The machine's single CUDA story is the
+  official 12.9 toolkit: build via `/usr/local/cuda-12.9`, runtime via
+  `LD_LIBRARY_PATH=/usr/local/cuda-12.9/lib64`, nccl from the system path
+  (`libnccl2` apt package). No other CUDA copies remain.
+- **Versioned-install pattern established for future models (Qwen 4):** build in a
+  per-release worktree, switch by config path, keep the previous build as revert
+  until the new one passes its checks.

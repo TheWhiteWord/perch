@@ -108,6 +108,25 @@ Full detail: `TASKS/T3-llm-entries-d12-filters.md`.
 
 ---
 
+## Task 3.5 — llama.cpp upgrade to b13019
+
+**Context:** user directive (2026-12-05 session): Qwen 4 is coming and needs current
+llama.cpp; the Aug-10 build also predates template-driven `reasoning_effort`. The
+official CUDA 12.9 toolkit is now installed and the runtime consolidated on it (see
+`phase-0-notes.md` → Task 3 addendum).
+
+**Do:** build release `b13019` against `/usr/local/cuda-12.9` in a versioned worktree
+(`llama.cpp-b13019/`), verify standalone, switch the four LLM entry `cmd` paths in the
+swap config, re-run the Task 3 suite plus the graded-effort ladder, then remove the
+`cuda-libs` venv (revert path expired by success).
+
+**Check:** every Task 3 behaviour still holds on the new binary; Qwen graded
+`low`/`medium`/`xhigh` honored, `minimal`/`max` → 400; old build still intact as revert.
+
+Full detail: `TASKS/T3.5-llamacpp-upgrade.md`.
+
+---
+
 ## Task 4 — Add ComfyUI as a swap model
 
 **Do:** `comfyui_auto` entry using swap's documented ComfyUI support: `cmd` launching
