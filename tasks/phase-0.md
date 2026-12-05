@@ -35,10 +35,11 @@ Binary: `/mnt/AI/AI_Runtimes/audio.cpp/audiocpp_server`. Voice reference:
 
 Each server becomes a swap model with `cmd` starting it, plus `checkEndpoint`.
 
-**Check:** `curl :8080/v1/models` lists all five. Synthesize the same sentence with
-`qwen3-clone` and with `pocket`, and listen: bella's voice, no artifacts, no pacing
-regression. Transcribe a recorded clip with `qwen3-asr` and read the text — it must match
-what was said.
+**Check:** `curl :8080/v1/models` lists all five. Synthesize a short sentence (inline text, no
+fixture) with `qwen3-clone` and with `pocket`, and listen: bella's voice, no artifacts, no
+pacing regression. Transcribe `voice-library/bella.wav` with `qwen3-asr` and read the text —
+it must match what is said. Then record ~5 s of your own speech and transcribe that too: the
+accent is the thing being tested, and bella.wav is clean studio input.
 
 **Revert:** remove the entries; both servers still run standalone.
 
