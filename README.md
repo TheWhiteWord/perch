@@ -21,5 +21,5 @@ inference plane is the mistake this repo exists to avoid.
 
 - `/mnt/AI/Projects/Toolbox_API` — the previous attempt. Kept untouched as reference.
 - `/mnt/AI/AI_Runtimes/llama-swap` — the inference plane.
-- `/home/davide/.hermes/plugins/toolbox` — the agent's tools. Unregistered in phase 0, kept
-  on disk as reference.
+- `/home/davide/.hermes/plugins/toolbox` — the agent's tools. Stays registered; the Toolbox
+  **API server** is what phase 0 retires. Plugin is the integration reference.
