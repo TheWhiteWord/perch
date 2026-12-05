@@ -16,7 +16,6 @@ we do not design around it.
 2. Chat, TTS and ASR all work through swap at the same quality as today.
 3. ComfyUI is a swap model entry and appears in `/running` when running.
 4. `GET /api/performance` returns per-device series.
-5. Every model has a documented VRAM number measured, not estimated.
 
 ## Current state (verified)
 

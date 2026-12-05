@@ -56,17 +56,7 @@ Copy it, do not tune it. If swap does not evict ComfyUI on its own, that is fine
 
 ---
 
-## Task 4 — Measure and record VRAM per model
-
-**Do:** load each model alone via swap, read `GET /api/performance` and `nvidia-smi`, record
-the real number in the config comment and in `research/`.
-
-**Check:** every model entry in `config.yaml` has a measured VRAM figure with the date.
-No figure is copied from the old doc without re-measuring.
-
----
-
-## Task 5 — Retire the Toolbox API from the inference path
+## Task 4 — Retire the Toolbox API from the inference path
 
 **Do:** point the Hermes custom provider directly at swap (`127.0.0.1:8080`), or keep `:8000`
 if the Toolbox still provides something wanted. **Decision required** — do not assume.
@@ -81,12 +71,11 @@ the same result as before.
 
 ---
 
-## Task 6 — Confirm the whole plane from one place
+## Task 5 — Confirm the whole plane from one place
 
 **Do:** with only swap running, verify `/running`, `/api/performance` and `/v1/models`
 describe every process on the machine.
 
 **Check:** kill swap → everything dies with it. Start swap → nothing loads until requested.
 
-**This is the gate for phase 1.** The panel can be designed against `/running` alone only if
-this task passes.
+**This is the gate for phase 1.**
