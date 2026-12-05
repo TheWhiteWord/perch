@@ -134,19 +134,24 @@ accounting, so per-model entries are the correct shape (details in the checklist
 The hardcoded voices are defaults only; both TTS models accept a per-request `voice`
 in the `/v1/audio/speech` body (verified live through swap):
 
-- **pocket_tts**: any of the 26 packaged embedding voices (`alba` default;
+- **pocket_tts**: any of the 25 packaged embedding voices (`alba` default;
   `michael`, `vera`, ... tested). No config change was needed.
-- **qwen3_tts**: added `--voice-dir .../voices` to the cmd so named reference voices
-  resolve (`/v1/audio/voices` now lists `bella`, `clara`). Per-request selection:
-  `"voice": "clara"` + `"reference_text": "<transcript>"` (full ICL clone) or
-  `"voice": "clara", "x_vector_only_mode": true` (speaker-embedding only, no
-  transcript). The server does **not** auto-pair `<name>.txt` with `<name>.wav` —
-  the transcript travels per request. Adding a voice = drop `<name>.wav` +
-  `<name>.txt` in the voices folder, request with the name (+ transcript for ICL).
+- **qwen3_tts**: `--voice-dir .../voices` in the cmd exposes named reference voices.
+  Per the upstream server README, `voice_dir` supports a `prompt_text` mapping file
+  (`<name>|<transcript>` lines); a request `{"voice": "<name>"}` selects
+  `<name>.wav` **and the transcript is injected server-side** — full ICL clone
+  quality with no `reference_text` and no `x_vector_only_mode` in the request.
+  Created `voices/prompt_text` from the existing bella/clara `.txt` transcripts.
+  Verified: clara by name only → HTTP 200, confirmed full-quality by ear
+  (`tests/inference/audio/tts/qwen3_tts_clara.wav`). The per-voice `.txt` files are
+  now reference only; `prompt_text` is the operative mapping. Adding a voice =
+  drop `<name>.wav` in the voices folder + a line in `prompt_text`.
 
-Caveat (verified): swap has no `capabilities.voices` override set, so
-`/v1/audio/voices?model=...` is answered by the upstream server and **starts the
-model** to do so.
+Voice listings: both entries set llama-swap `capabilities.voices`, so
+`GET /v1/audio/voices?model=<id>` is answered from config and **does not start the
+model** (verified: `/running` empty after listing both). pocket_tts lists its 25
+embedding names (the upstream server cannot enumerate GGUF-embedded voices);
+qwen3_tts lists `bella, clara` — must be kept in sync when a voice is added.
 
 ## Final Brief
 

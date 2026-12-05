@@ -67,10 +67,13 @@ Critical findings, deviations and issues by task. Append under the affected task
   it persistently yet (systemd or otherwise). How swap gets started at boot is
   **not decided anywhere in phase 0** — Task 5 only checks the kill/start behavior
   from one place.
-- **TTS voices are per-request selectable** (verified through swap): both TTS models
-  take `voice` in the `/v1/audio/speech` body. pocket_tts: any of its 26 packaged
-  embeddings. qwen3_tts: `--voice-dir` added to its cmd; named reference voices
-  (`bella`, `clara`) resolve per request with `reference_text` (full clone) or
-  `x_vector_only_mode: true` (no transcript). **Affects Task 4**: Hermes TTS can
-  offer voice choice by passing the field through; no separate wrapper needed. Note
-  `/v1/audio/voices` starts the model (no swap `capabilities.voices` override set).
+- **TTS voices are per-request selectable and listed** (all verified through swap):
+  both TTS models take `voice` in the `/v1/audio/speech` body. pocket_tts: any of its
+  25 packaged embeddings. qwen3_tts: full ICL clone quality with **only**
+  `{"voice": "<name>"}` — the server injects the transcript from
+  `voices/prompt_text` (`<name>|<transcript>` lines; created from the per-voice
+  `.txt` files, which are now reference only). Adding a qwen voice = `<name>.wav`
+  in the voices folder + a `prompt_text` line + the name in the swap config's
+  `capabilities.voices` list. `GET /v1/audio/voices?model=<id>` is answered from
+  swap config and does **not** start the model. **Affects Task 4**: Hermes TTS can
+  offer voice choice by passing the field through; no separate wrapper needed.
