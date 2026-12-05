@@ -35,11 +35,22 @@ Binary: `/mnt/AI/AI_Runtimes/audio.cpp/audiocpp_server`. Voice reference:
 
 Each server becomes a swap model with `cmd` starting it, plus `checkEndpoint`.
 
-**Check:** `curl :8080/v1/models` lists all five. Synthesize a short sentence (inline text, no
-fixture) with `qwen3-clone` and with `pocket`, and listen: bella's voice, no artifacts, no
-pacing regression. Transcribe `voice-library/bella.wav` with `qwen3-asr` and read the text —
-it must match what is said. Then record ~5 s of your own speech and transcribe that too: the
-accent is the thing being tested, and bella.wav is clean studio input.
+**Already established — do not re-test.** audio.cpp renders bella correctly (BF16) and
+Pocket correctly on CPU; Qwen3-ASR transcribes your accented speech at 5.9% WER vs whisper's
+14.7%. Those runs are the reason these models were chosen. Evidence lives in
+`Toolbox_API/output/ab-test/` (5 wavs) if you want to compare by ear.
+
+**What Task 2 must actually prove is the new part — swap in the middle:**
+
+**Check:**
+1. `curl :8080/v1/models` lists all five model ids.
+2. **One audio.cpp process serves several models.** Warn on the GPU server, then request a
+   second model on the same server: it responds without a restart. (No A/B test ever placed
+   two models in one process — this shape is unproven until you run it.)
+3. A request through swap reaches audio.cpp and returns audio — i.e. swap routes the audio
+   path at all. If it does not, the config shape changes (see ⚠ below).
+4. Transcribe one short clip through swap and read the text. Any clip will do; accuracy was
+   settled earlier, this only proves the route works.
 
 **Revert:** remove the entries; both servers still run standalone.
 
