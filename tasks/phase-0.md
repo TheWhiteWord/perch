@@ -24,46 +24,46 @@ is non-zero (it is 0 on v197).
 ## Task 2 — Audio models under swap, one model at a time
 
 **Rule for the whole task:** each model is set up by reading *its own* doc, implementing,
-testing, and only then moving to the next. Do not configure three models from one reading.
+testing, and only moving to the next when that one is complete. Do not configure three
+models from one reading.
 
-| Model | Doc |
-|---|---|
-| Pocket TTS | `docs/audio.cpp/models/pocket_tts.md` |
-| Qwen3 ASR | `docs/audio.cpp/models/qwen3_asr.md` |
-| Qwen3 TTS Base / CustomVoice | `docs/audio.cpp/models/qwen3_tts.md` |
+| Order | Model | Doc |
+|---|---|---|
+| 2a | Pocket TTS | `docs/audio.cpp/models/pocket_tts.md` |
+| 2b | Qwen3 ASR | `docs/audio.cpp/models/qwen3_asr.md` |
+| 2c | Qwen3 TTS Base / CustomVoice | `docs/audio.cpp/models/qwen3_tts.md` |
 
-The three disagree on essentials, so carrying one reading into the next produces a wrong
-config. Read each.
+The docs disagree on essentials — family names, how a voice is selected, which option block a
+server entry needs. Any summary of them is wrong somewhere, so none is given here. Read the
+doc for the model in front of you.
 
 ### 2a — Pocket TTS (CPU)
 
-Read `pocket_tts.md`. Family is `pocket_tts_small`. Voice is `--voice-id alba` (the packaged
-embedding shipped beside the GGUF) or `--voice-ref` for cloning. Backend CPU.
+Read `pocket_tts.md`, then write the audio.cpp entry and its swap model from what it says.
 
-**Test:** synthesize one sentence through swap, write the wav to `tests/inference/audio/tts/`.
-Play it; it must say the sentence.
+**Test:** synthesize one sentence through swap. Write the wav to `tests/inference/audio/tts/`
+and play it — it must say the sentence.
 
 ### 2b — Qwen3 ASR (CPU)
 
-Read `qwen3_asr.md`. Default `audio_chunk_mode=auto`. Server entries take
-`default_request_options` (not `session_options`) for things like `language`.
+Read `qwen3_asr.md`, then write the entry from what it says.
 
-**Test:** transcribe the recording in `tests/inference/audio/samples/` through swap, save the
-response to `tests/inference/audio/stt/`, and read the text back.
+**Test:** transcribe the recording in `tests/inference/audio/samples/` through swap. Save the
+response to `tests/inference/audio/stt/` and read the text back.
 
-### 2c — Qwen3 TTS Base (GPU, BF16)
+### 2c — Qwen3 TTS Base / CustomVoice (GPU, BF16)
 
-Read `qwen3_tts.md`. Base is the clone path: `--voice-ref` plus `--reference-text`, unless
-`x_vector_only_mode=true`. The bella reference already exists at
-`/mnt/AI/AI_Runtimes/audio.cpp/voice-library/` (`bella.wav` + `prompt_text`).
+Read `qwen3_tts.md`, then write the entry from what it says. The existing bella reference is
+at `/mnt/AI/AI_Runtimes/audio.cpp/voice-library/`.
 
-**Test:** clone bella through swap, write to `tests/inference/audio/tts/`, listen.
+**Test:** synthesize with that voice through swap, write to `tests/inference/audio/tts/`,
+listen.
 
 ### Only after all three work — decide the process layout
 
-One audio.cpp process per backend (GPU: Qwen TTS; CPU: Pocket + ASR), or one per model?
-**Test it:** start a second model on an already-running server and see whether it responds
-without a restart. Whatever the docs and the runtime actually do decides; no guessing.
+One audio.cpp process per backend, or one per model? **Test it:** start a second model on an
+already-running server and see whether it responds without a restart. The runtime decides; no
+guessing.
 
 **Check for the whole task:**
 1. `curl :8080/v1/models` lists every audio model.
