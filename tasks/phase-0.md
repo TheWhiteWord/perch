@@ -5,7 +5,7 @@ Nothing here touches perch code.
 
 **Every test artifact goes under `tests/inference/`.** The structure already exists:
 `audio/{samples,outputs,tts,stt}`, `image/{output}`, `llms`. Use those folders; do not invent
-new ones.
+new ones unless they are necessary for better organization.
 
 ---
 
@@ -43,6 +43,7 @@ Read `pocket_tts.md`, then write the audio.cpp entry and its swap model from wha
 
 **Test:** synthesize one sentence through swap. Write the wav to `tests/inference/audio/tts/`
 and play it — it must say the sentence.
+Sample file: `tests/inference/audio/samples/voice_recording.wav`
 
 ### 2b — Qwen3 ASR (CPU)
 
@@ -50,11 +51,11 @@ Read `qwen3_asr.md`, then write the entry from what it says.
 
 **Test:** transcribe the recording in `tests/inference/audio/samples/` through swap. Save the
 response to `tests/inference/audio/stt/` and read the text back.
+Sample file: `tests/inference/audio/samples/voice_recording.wav`
 
 ### 2c — Qwen3 TTS Base / CustomVoice (GPU, BF16)
 
-Read `qwen3_tts.md`, then write the entry from what it says. The existing bella reference is
-at `/mnt/AI/AI_Runtimes/audio.cpp/voice-library/`.
+Read `qwen3_tts.md`, then write the entry from what it says. The existing bella reference files are in the folder `/mnt/AI/Models/GGUF/Qwen3-TTS-12Hz-1.7B-Base-GGUF/voices`.(`bella.wav` and `bella.txt`)
 
 **Test:** synthesize with that voice through swap, write to `tests/inference/audio/tts/`,
 listen.
