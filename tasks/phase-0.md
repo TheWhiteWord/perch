@@ -56,39 +56,35 @@ Copy it, do not tune it. If swap does not evict ComfyUI on its own, that is fine
 
 ---
 
-## Task 4 — Remove the Toolbox API, keep the plugin
+## Task 4 — Remove the Toolbox from Hermes
 
-**Do:** the plugin stays registered and working — it is the reference implementation for the
-Hermes integration, and its code may be mined later. What goes is the **API server**: the
-FastAPI app at `/mnt/AI/Projects/Toolbox_API` stops being part of the inference path.
-
-Never infer the new integration from the old one. Read Hermes's docs for the correct way to
-reach models and TTS, and do it that way — the outcome may look nothing like the plugin's
-current wiring.
+**Do:** start with a clean slate. Nothing from the old implementation is to be preserved,
+and **nothing is to be inferred from how it worked** — no copying its provider shape, its
+command-wrapper TTS, its image settings. Read Hermes's own docs for the correct way to do
+each thing, and do it that way.
 
 Remove, in this order:
 
-1. **Stop and disable the Toolbox API server.** Nothing should start it. Do not delete the
-   repo; it stays on disk as reference.
-2. **Repoint Hermes' `Toolbox` custom provider** (`:8000`) at swap, or replace it with
-   whatever Hermes provides natively for an OpenAI-compatible endpoint. Check the docs.
-3. **Leave the plugin registered**, but its tools will call a dead server. Either point the
-   plugin's own base URL at swap where an equivalent endpoint exists, or accept that the
-   tools are inert until phase 2 rebuilds them. Record which per tool — `comfy/api.py` and
-   `tts/command_wrapper.py` both hardcode `:8000` and will need a URL, not a rewrite.
-4. **TTS:** `tts.provider: toolbox-pocket` and the command wrapper both go through `:8000`.
-   Either repoint `TTS_BASE_URL` at swap's audio route, or switch TTS to a native Hermes
-   provider. Decide by testing which works.
+1. Plugin: drop `toolbox` from `plugins.enabled` and its `plugins.entries` block.
+   Move `~/.hermes/plugins/toolbox` out of the tree (keep it — it is reference, not in use).
+2. TTS: `tts.provider: toolbox-pocket` / `tts.streaming.provider: toolbox` and the entire
+   `tts.providers.*` command-wrapper config. Replace with whatever Hermes supports natively
+   once audio lives under swap.
+3. Custom provider `Toolbox` — **delete it outright. Do not repoint it.** Then create a new
+   provider entry for swap, configured the way Hermes's own docs prescribe. The old entry
+   carries assumptions from the dead implementation (its model list, `discover_models`,
+   `api_key: sk-local`) and repointing would inherit them. **Check Hermes's docs, do not
+   assume the custom-provider shape is right.**
+4. `tts_toolbox`, `toolbox_images` config keys and any `known_plugin_toolsets` entry.
 
-**Check:** with the Toolbox API stopped, Hermes chat works through swap; TTS works through
-whichever path was chosen; `hermes` starts clean. Record for each plugin tool whether it
-still works or is inert.
+**Check:** `hermes` starts with no `toolbox` references left in `config.yaml`
+(`grep -i toolbox ~/.hermes/config.yaml` → empty). Chat, TTS and STT work through the new
+path. No orphan skill/toolset entries in the tool list.
 
-**Revert:** restart the Toolbox API and restore the provider URLs.
+**Revert:** restore `config.yaml` from the pre-task copy and move the plugin directory back.
 
-⚠ Snapshot `~/.hermes/config.yaml` and note the exact `:8000` call sites
-(`plugins/toolbox/comfy/api.py`, `plugins/toolbox/tts/command_wrapper.py`) before starting.
-This task touches providers and TTS at once.
+⚠ Before deleting anything, snapshot `~/.hermes/config.yaml` — this is the one task that
+edits live user config, and it touches TTS, STT and providers at once.
 
 ---
 
