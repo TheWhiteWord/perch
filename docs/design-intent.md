@@ -49,8 +49,7 @@ panel must be an action already available to any HTTP client.
 ## What it must never do
 
 - Never own a model's lifecycle logic that llama-swap already implements (eviction, TTL,
-  routing, concurrency). If perch makes an eviction decision, that decision belongs in
-  swap's config instead.
+  routing, concurrency).
 - Never hold GPU state in memory as the truth. Read it live. A cached "what's loaded" is
   wrong the moment anything else acts.
 - Never require being started at boot. It is opened when wanted.
@@ -60,7 +59,7 @@ panel must be an action already available to any HTTP client.
 
 - The icon tells you whether the card has room before you ask for something heavy.
 - A model left loaded by mistake is visible and one click from gone.
-- ComfyUI can be started for workflow authoring without evicting a resident LLM.
+- ComfyUI is visible in the panel whenever it is running.
 - You never open a terminal to find out what is loaded.
 - Closing perch changes nothing about what is running.
 

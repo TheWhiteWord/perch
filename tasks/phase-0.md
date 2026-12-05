@@ -26,8 +26,8 @@ models in one process; the A/B files used separate servers only for isolation.
 - CPU server: `backend: cpu`, holds `pocket-stream`, `pocket`, `qwen3-asr`,
   `qwen3-asr-stream`.
 
-Each becomes a swap model with `cmd` starting the respective audio.cpp server and
-`checkEndpoint` pointing at its health route. `max_loaded_models: 1` per process.
+Each becomes a swap model with `cmd` starting the respective audio.cpp server.
+`max_loaded_models: 1` per process.
 
 **Check:** `curl :8080/v1/models` lists all five; requesting `qwen3-clone` produces audio
 identical in length (±2%) to `output/ab-test/audiocpp_bella_bf16.wav`.
@@ -42,24 +42,17 @@ before writing config — if swap only routes OpenAI-compatible chat paths, audi
 
 ## Task 3 — Add ComfyUI as a swap model
 
-**Do:** `comfyui_auto` entry with:
+**Do:** `comfyui_auto` entry using swap's documented ComfyUI support: `cmd` launching
+`/media/theww/AI/ComfyUI-Easy-Install/python_embeded/bin/python -s ComfyUI/main.py --listen
+127.0.0.1 --port ${PORT} --cpu-vae`, plus `cmdStop` and `checkEndpoint: /`.
 
-- `cmd` launching `/media/theww/AI/ComfyUI-Easy-Install/python_embeded/bin/python -s ComfyUI/main.py --listen 127.0.0.1 --port ${PORT} --cpu-vae`
-- `cmdStop` so the process dies with the model
-- `checkEndpoint: /`
-- `ttl` long (30–60 min), **not** `0`
-- `unlisted: true` (it is not an OpenAI model)
+Everything else — grouping, TTL, eviction — is **whatever swap's example config says**.
+Copy it, do not tune it. If swap does not evict ComfyUI on its own, that is fine.
 
-Group: `exclusive: false` — **starting it must evict nothing.**
-
-**Check:** `POST` to a route under `/comfyui/` starts the process, `GET /running` lists
-`comfyui_auto`, `nvidia-smi` shows no model loaded, and a resident LLM is still loaded.
-`POST /api/models/unload/comfyui_auto` stops the process (no orphan).
+**Check:** the process starts when swap decides to start it, `GET /running` lists
+`comfyui_auto` while it is up, and it stops when swap stops it. No orphan process.
 
 **Revert:** remove the entry.
-
-⚠ Note: with `exclusive: false`, swap will not evict ComfyUI on its own. That is intended —
-see Task 6.
 
 ---
 
@@ -88,24 +81,7 @@ the same result as before.
 
 ---
 
-## Task 6 — Document the ComfyUI coordination contract
-
-**Do:** write what the *agent* must do, given swap owns both sides. Not code — a contract,
-for phase 1 to reference and for the plugin to eventually implement.
-
-Known shape (measured, verify each claim on v279):
-
-- Start ComfyUI: write to `/comfyui/` — no model load, ~0.9 GiB, cheaper than believed.
-- Free ComfyUI's checkpoint: `POST /free` with `{"free_memory": true}`; the worker reads the
-  flag on its idle path, up to 10 s later.
-- Unload the LLM before a heavy render: `POST /api/models/unload/<id>`.
-- After a render: nothing — swap reloads the LLM on the next request.
-
-**Check:** the flow is reproduced end to end once, by hand, with numbers recorded.
-
----
-
-## Task 7 — Confirm the whole plane from one place
+## Task 6 — Confirm the whole plane from one place
 
 **Do:** with only swap running, verify `/running`, `/api/performance` and `/v1/models`
 describe every process on the machine.
