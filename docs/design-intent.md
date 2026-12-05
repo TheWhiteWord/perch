@@ -14,7 +14,6 @@ different tabs, no remembering which service has to be up before which.
 - Not an inference server. It does not proxy requests, does not own an API surface for
   models, does not translate protocols.
 - Not a workflow engine. It does not build, translate, or execute ComfyUI graphs.
-- Not an agent tool provider. Hermes's plugin stays where it is.
 - Not a model browser or a launcher for arbitrary software.
 
 ## Why it exists
@@ -26,29 +25,22 @@ The stack already has owners for every job except visibility:
 | Load / unload / VRAM accounting / routing | llama-swap | yes |
 | Spawn and stop ComfyUI, gate its VRAM | llama-swap (`/comfyui` + `cmd`/`cmdStop`) | yes, needs v279 |
 | TTS / ASR | audio.cpp, launched by swap | yes |
-| Graph translation, audiobook assembly, voice library | Hermes plugin (`toolbox`) | yes, untouched |
 | **See it all, start and stop it, in one place** | **nobody** | **this project** |
 
 That last row is the entire reason perch exists. Everything above it is somebody else's
 job, already solved or being solved elsewhere, and perch must not re-own any of it.
 
-## The three concerns, kept apart
+## The two concerns, kept apart
 
-This is the correction that produced this project. The old attempt failed by welding three
-different things into one application, so each change forced a change in the others.
+This is the correction that produced this project. The old attempt failed by welding
+several different things into one application, so each change forced a change in the others.
 
 **1. Endpoints — other people's.** llama-swap and ComfyUI already expose complete HTTP APIs.
 perch *consumes* them. It does not wrap, abstract, or re-export them. If llama-swap can do
 something, perch calls llama-swap; it does not build a second way to do it.
 
-**2. Tools — the agent's.** What the Hermes agent can call. Lives in the Hermes plugin.
-Deliberately **not** part of perch, and not rebuilt here. If an agent needs to start
-ComfyUI, that tool belongs to the plugin, and the plugin talks to llama-swap directly like
-any other client.
-
-**3. The panel — perch's.** Human-facing visibility and control of the same underlying
-state. It reads the same endpoints the tools read. It has no privileged path, no separate
-source of truth, no private API for the tools to use.
+**2. The panel — perch's.** Human-facing visibility and control of that same underlying
+state. It has no privileged path and no separate source of truth.
 
 The rule that keeps them apart: **perch never becomes the only way to do something.** If
 stopping a model is possible only through perch's UI, perch has failed. Every action in the
@@ -60,9 +52,9 @@ panel must be an action already available to any HTTP client.
   routing, concurrency). If perch makes an eviction decision, that decision belongs in
   swap's config instead.
 - Never hold GPU state in memory as the truth. Read it live. A cached "what's loaded" is
-  wrong the moment the agent acts.
+  wrong the moment anything else acts.
 - Never require being started at boot. It is opened when wanted.
-- Never take a dependency on the Hermes plugin, and never be required by it.
+- Never become a dependency of anything else on this machine.
 
 ## Success, concretely
 
