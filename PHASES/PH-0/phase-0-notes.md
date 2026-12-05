@@ -118,5 +118,15 @@ Critical findings, deviations and issues by task. Append under the affected task
   with its own config allocates `${PORT}` from the same default range
   (`startPort` 5800) and collides with the main instance's ports. Set
   `startPort:` explicitly in scratch configs used for probing.
+- **Graded `reasoning_effort` levels are accepted and ignored, not rejected**
+  (verified live through swap on `qwen-27B-Q2`: `minimal`/`medium`/`xhigh`/`max`
+  all → HTTP 200, thinking on). Hermes's wire set
+  (`~/.hermes/hermes-agent/agent/reasoning_effort.py`,
+  `OPENAI_COMPAT_WIRE_EFFORTS`) and its custom-profile emission
+  (`build_api_kwargs_extras`: `"none"` when off, clamped graded level
+  otherwise, `medium` filled when unset) are all safe against swap + llama.cpp
+  as configured — the UI effort selector never errors; it just collapses to
+  on/off. **Affects Task 5**: no wire adaptation needed when Hermes points
+  directly at swap.
 - llama-swap was again run manually per test and stopped after; nothing starts
   it persistently (unchanged from Task 2).
