@@ -79,7 +79,32 @@ only OpenAI chat paths. **Test on v279 before writing config.**
 
 ---
 
-## Task 3 — Add ComfyUI as a swap model
+## Task 3 — LLM entries: D12 collapse, CUDA env, thinking filters
+
+The four LLM entries (`embedding`, `qwen-27B-Q2`, `qwen-27B-IQ4`, `glm46v-vision`) predate
+everything this phase established. They have **no CUDA env** (so they cannot start in a clean
+environment), no `--reasoning-format`, and no `filters` — which is where D12's whole thinking
+policy now lives.
+
+**Do:** three additive changes per entry, from `Toolbox_API/docs/stack-redesign.md` → D12:
+
+1. The same `LD_LIBRARY_PATH` block the audio entries use.
+2. `--reasoning-format deepseek` in each chat model's `cmd`.
+3. `filters` carrying sampler constants and `chat_template_kwargs?: { enable_thinking: true }`
+   — the `?` matters: it means "only if the request doesn't set it", so Hermes's
+   `reasoning_effort: "none"` still wins.
+
+Then rewrite the config's header comment, which currently says the opposite.
+
+**Check:** each LLM starts in a clean environment and answers; a request with
+`reasoning_effort: "none"` produces no reasoning content; a request that sets `temperature`
+keeps its own value; `content` carries no `think` tags.
+
+Full detail: `TASKS/T3-llm-entries-d12-filters.md`.
+
+---
+
+## Task 4 — Add ComfyUI as a swap model
 
 **Do:** `comfyui_auto` entry using swap's documented ComfyUI support: `cmd` launching
 `/media/theww/AI/ComfyUI-Easy-Install/python_embeded/bin/python -s ComfyUI/main.py --listen
@@ -95,7 +120,7 @@ Copy it, do not tune it. If swap does not evict ComfyUI on its own, that is fine
 
 ---
 
-## Task 4 — Stop the Toolbox API
+## Task 5 — Stop the Toolbox API
 
 **Do:** the API server at `/mnt/AI/Projects/Toolbox_API` stops being part of the inference
 path. Nothing should start it. Do not delete the repo — it stays on disk as reference, along
@@ -128,7 +153,7 @@ inference.
 
 ---
 
-## Task 5 — Confirm the whole plane from one place
+## Task 6 — Confirm the whole plane from one place
 
 **Do:** with only swap running, verify `/running`, `/api/performance` and `/v1/models`
 describe every process on the machine.
@@ -136,3 +161,11 @@ describe every process on the machine.
 **Check:** kill swap → everything dies with it. Start swap → nothing loads until requested.
 
 **This is the gate for phase 1.**
+
+---
+
+## Scope note — LLM refactor
+
+Task 3 covers everything about the LLMs that lives in swap: the CUDA env the audio task
+exposed, `--reasoning-format`, and D12's `filters`. The rest of D12 is deletion, not work —
+see "What D12 removes" in `specs/phase-0-stack.md`.

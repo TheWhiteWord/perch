@@ -21,5 +21,8 @@ inference plane is the mistake this repo exists to avoid.
 
 - `/mnt/AI/Projects/Toolbox_API` — the previous attempt. Kept untouched as reference.
 - `/mnt/AI/AI_Runtimes/llama-swap` — the inference plane.
+  **Careful:** the binary is v279 but the source checkout in that folder is still v197. Doc
+  lookups must use v279 docs (GitHub tag `v279` or the release tarball), never the local
+  `README.md`/`config.example.yaml`/`config-schema.json`.
 - `/home/davide/.hermes/plugins/toolbox` — the agent's tools. Stays registered; the Toolbox
   **API server** is what phase 0 retires. Plugin is the integration reference.
