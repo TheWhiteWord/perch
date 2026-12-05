@@ -96,12 +96,11 @@ policy now lives.
 
 Then rewrite the config's header comment, which currently says the opposite.
 
-**Qwen and GLM differ here.** Qwen's sampler defaults are two rows (thinking on / off) and a
-static filter can only be one of them — an accepted ceiling, not a bug. GLM publishes a single
-parameter set with no thinking/non-thinking split, so it gets that set and no
-`enable_thinking` default at all.
+**Qwen and GLM differ only in their sampling.** Qwen publishes two rows (thinking on / off)
+and a static filter can only be one of them — an accepted ceiling, not a bug. GLM publishes
+one row for both states. Both still switch thinking on/off.
 
-**Check:** each LLM starts in a clean environment and answers; a Qwen request with
+**Check:** each LLM starts in a clean environment and answers; a request with
 `reasoning_effort: "none"` produces no reasoning content; a request that sets `temperature`
 keeps its own value; `content` carries no `think` tags.
 

@@ -88,8 +88,8 @@ row and record in the entry's comment that a non-thinking request is not getting
 sampler defaults — llama.cpp cannot switch them per request, because `setParams` cannot
 transform. This is D12's accepted ceiling, not an oversight.
 
-**GLM-4.6V has one set of parameters, not two.** Its published recommendation is a single
-profile with no thinking/non-thinking split:
+**GLM-4.6V publishes one sampling profile, not two** — the same parameters in both thinking
+states, which is not the same as "cannot switch thinking":
 
 ```yaml
 filters:
@@ -102,6 +102,9 @@ filters:
 
 `max_generate_tokens: 16K` is a cap, not a sampler default — do not put it in `filters`; it
 belongs wherever the request or the context window already constrains output length.
+
+So the two models differ only in whether the sampling row changes with thinking. Both still
+switch (3d).
 
 **Check:** a request that omits sampling params gets the configured values; a request that
 sets `temperature` keeps its own value.
@@ -118,13 +121,12 @@ request that carries its own `chat_template_kwargs` — exactly the failure the 
 header comment warned about. With it, Hermes's `reasoning_effort: "none"` turns thinking off
 before the template runs, so this default never conflicts.
 
-**Applies to Qwen only.** GLM's docs describe no thinking/non-thinking difference, so adding
-a switch to it would be inventing behaviour. `glm46v-vision` keeps 3c's single parameter set
-and no `enable_thinking` default.
+**Applies to both models.** GLM's docs give one sampling profile for both states — they do not
+say it cannot switch. Its existing entry already carries `thinking_body_param: true` and
+`--jinja` for exactly that reason, so the switch is live there too.
 
-**Check:** Qwen — request with `reasoning_effort: "none"` → no reasoning content; request
-without it → thinking on, matching the template default. GLM — thinking behaves however its
-own template does, unchanged by us.
+**Check:** Qwen and GLM — request with `reasoning_effort: "none"` → no reasoning content;
+request without it → thinking on, matching the template default.
 
 ### 3e — `stripParams: "reasoning_effort"`
 
@@ -152,9 +154,10 @@ truth.
 
 - **Do the LLM entries need a `capabilities` block** the way the audio ones have? Only if
   something queries it. Test before adding.
-- **Does `stripParams: "reasoning_effort"` hurt GLM?** GLM's docs say nothing about effort
-  levels. If its template or llama.cpp reads the field for anything, stripping it would break
-  that. Verify on a GLM request before applying 3e to it.
+- **Does `stripParams: "reasoning_effort"` hurt GLM?** GLM's template reads the thinking
+  switch; confirm the switch actually arrives via `chat_template_kwargs.enable_thinking` and
+  is not relying on `reasoning_effort` surviving to the body. Verify on a GLM request before
+  applying 3e to it.
 - **Does Hermes's vision path honour the same two-state behaviour for Qwen**, or does vision
   route only to GLM? Confirm which model a vision request actually lands on.
 - **Qwen's non-thinking sampler row is unreachable** with static filters (see 3c). Confirm
