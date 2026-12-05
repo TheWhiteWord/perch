@@ -3,12 +3,16 @@
 Ordered. Each task ends with a check that fails if the task was not actually done.
 Nothing here touches perch code.
 
+**Every test artifact goes under `tests/inference/`.** The structure already exists:
+`audio/{samples,outputs,tts,stt}`, `image/{output}`, `llms`. Use those folders; do not invent
+new ones.
+
 ---
 
 ## Task 1 — Upgrade llama-swap to v279+
 
 **Do:** replace the v197 binary in `/mnt/AI/AI_Runtimes/llama-swap/`. Keep the old one as
-`llama-swap.v197.bak` until the last task passes, than remove it.
+`llama-swap.v197.bak` until the last task passes, then remove it.
 
 **Check:** `./llama-swap --version` reports ≥ v279, and `strings llama-swap | grep -c comfyui`
 is non-zero (it is 0 on v197).
@@ -17,67 +21,60 @@ is non-zero (it is 0 on v197).
 
 ---
 
-## Task 2 — Move audio.cpp models under swap
+## Task 2 — Audio models under swap, one model at a time
 
-**Voice references are files on disk, not app state.** This is what makes the new setup
-independent: a custom voice is a `.wav` + its transcript sitting in the GGUF folder
-audio.cpp already reads. Nothing else knows about it.
+**Rule for the whole task:** each model is set up by reading *its own* doc, implementing,
+testing, and only then moving to the next. Do not configure three models from one reading.
 
-**Files needed for a Qwen clone voice** (from `model_specs/qwen3_tts.json`):
+| Model | Doc |
+|---|---|
+| Pocket TTS | `docs/audio.cpp/models/pocket_tts.md` |
+| Qwen3 ASR | `docs/audio.cpp/models/qwen3_asr.md` |
+| Qwen3 TTS Base / CustomVoice | `docs/audio.cpp/models/qwen3_tts.md` |
 
-| Request option | Required | Note |
-|---|---|---|
-| `voice_ref` (audio path) | yes | the reference `.wav` |
-| `reference_text` | yes, unless `x_vector_only_mode: true` | transcript of that wav |
-| `x_vector_only_mode` | no | skips `reference_text` at some cost in fidelity |
-| `voice_id` | no | *built-in* presets from the CustomVoice checkpoint — not custom voices |
+The three disagree on essentials, so carrying one reading into the next produces a wrong
+config. Read each.
 
-Pocket's voices are `.safetensors` speaker embeddings, not wavs. On disk today:
-`PocketTTS-GGUF/english/embeddings/*.safetensors` — 26 named voices including `alba`
-(the packaged default). Selected by `voice_id`.
+### 2a — Pocket TTS (CPU)
 
-**Do:** two audio.cpp servers, one per backend, each holding its models in one process.
+Read `pocket_tts.md`. Family is `pocket_tts_small`. Voice is `--voice-id alba` (the packaged
+embedding shipped beside the GGUF) or `--voice-ref` for cloning. Backend CPU.
 
-- **GPU** (`backend: cuda`, `threads: 4`, `max_loaded_models: 1`):
-  `qwen3-clone` — family `qwen3_tts`, task `tts`, mode `offline`,
-  `/mnt/AI/Models/GGUF/Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-bf16.gguf`
-- **CPU** (`backend: cpu`, `threads: 8`, `max_loaded_models: 1`):
-  `pocket-stream` / `pocket` — family `pocket_tts`, modes `streaming` / `offline`,
-  `/mnt/AI/Models/GGUF/PocketTTS-GGUF/english/pocket-tts-english-q8_0.gguf`
-  `qwen3-asr` / `qwen3-asr-stream` — family `qwen3_asr`, modes `offline` / `streaming`,
-  `/mnt/AI/Models/GGUF/Qwen3-ASR-0.6B-GGUF/qwen3-asr-0.6b-q8_0.gguf`
+**Test:** synthesize one sentence through swap, write the wav to `tests/inference/audio/tts/`.
+Play it; it must say the sentence.
 
-Binary: `/mnt/AI/AI_Runtimes/audio.cpp/audiocpp_server`. Server-level `voice_dir`
-names a directory of voice references; the current bella files are in
+### 2b — Qwen3 ASR (CPU)
+
+Read `qwen3_asr.md`. Default `audio_chunk_mode=auto`. Server entries take
+`default_request_options` (not `session_options`) for things like `language`.
+
+**Test:** transcribe the recording in `tests/inference/audio/samples/` through swap, save the
+response to `tests/inference/audio/stt/`, and read the text back.
+
+### 2c — Qwen3 TTS Base (GPU, BF16)
+
+Read `qwen3_tts.md`. Base is the clone path: `--voice-ref` plus `--reference-text`, unless
+`x_vector_only_mode=true`. The bella reference already exists at
 `/mnt/AI/AI_Runtimes/audio.cpp/voice-library/` (`bella.wav` + `prompt_text`).
 
-**Where a voice lives.** The voice belongs beside the model it clones, so the setup survives
-the Toolbox disappearing:
+**Test:** clone bella through swap, write to `tests/inference/audio/tts/`, listen.
 
-```
-/mnt/AI/Models/GGUF/Qwen3-TTS-12Hz-1.7B-Base-GGUF/voices/bella.wav
-/mnt/AI/Models/GGUF/Qwen3-TTS-12Hz-1.7B-Base-GGUF/voices/bella.txt   ← reference_text
-```
+### Only after all three work — decide the process layout
 
-`voice_dir` then points at the model's `voices/` directory. Creating *new* voices — the
-recording, the transcript, any VoiceDesign work — is the Toolbox plugin's job and later
-perhaps an app's. perch consumes what is on disk and nothing more.
+One audio.cpp process per backend (GPU: Qwen TTS; CPU: Pocket + ASR), or one per model?
+**Test it:** start a second model on an already-running server and see whether it responds
+without a restart. Whatever the docs and the runtime actually do decides; no guessing.
 
-**Check:**
-1. `curl :8080/v1/models` lists all five model ids.
-2. **One audio.cpp process serves several models.** Load one, request another on the same
-   server: it responds without a restart. (No A/B test ever placed two models in one
-   process — this shape is unproven until you run it.)
-3. A request through swap reaches audio.cpp and returns audio — i.e. swap routes the audio
-   path at all. If it does not, the config shape changes (see ⚠ below).
-4. A cloned voice served from the model's own `voices/` directory produces speech — proving
-   the voice is independent of any app.
+**Check for the whole task:**
+1. `curl :8080/v1/models` lists every audio model.
+2. Each sub-task's artifact exists under `tests/inference/audio/`.
+3. A request through swap reaches audio.cpp at all — if the route does not exist, the config
+   shape changes (see ⚠).
 
-**Revert:** remove the entries; both servers still run standalone.
+**Revert:** remove the entries; audio.cpp still runs standalone.
 
-⚠ Open: whether swap can route *TTS-specific* paths to a model (`/v1/audio/speech`). Verify
-before writing config — if swap only routes OpenAI-compatible chat paths, audio needs a
-`proxy:` entry per model, which changes the shape. **Test first, do not assume.**
+⚠ Open: whether swap routes `/v1/audio/speech` and `/v1/audio/transcriptions` to models, or
+only OpenAI chat paths. **Test on v279 before writing config.**
 
 ---
 
@@ -116,10 +113,9 @@ the result may look nothing like what the plugin does today.
 3. **TTS:** `tts.provider: toolbox-pocket` and its command wrapper both go through `:8000`.
    Replace with a native Hermes TTS path or a thin command provider that talks to swap —
    decide by testing which works, not by copying the wrapper.
-4. **The plugin stays installed but is now inert** for anything that needed the API. Its TTS
-   command wrapper and comfy calls hardcode `:8000`. Leave them broken rather than repointing
-   them; they are reference, and repointing would carry the old assumptions forward. Note
-   which tools no longer work.
+4. **The plugin stays installed but is inert** for anything that needed the API. Leave its
+   `:8000` hardcodes broken rather than repointing them; they are reference. Note which tools
+   no longer work.
 
 **Check:** with the Toolbox API stopped, Hermes chat works; TTS works through whichever path
 was chosen; `hermes` starts clean. `grep -i 8000 ~/.hermes/config.yaml` returns nothing for

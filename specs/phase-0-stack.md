@@ -32,18 +32,20 @@ we do not design around it.
 
 ## Model inventory to place under swap
 
-| Model | Engine | Backend | Source of truth |
+| Model | Engine | Backend | Notes |
 |---|---|---|---|
 | `qwen-27B-Q2` | llama.cpp | GPU ~14,399 MiB | already in config |
 | `qwen-27B-IQ4` | llama.cpp | GPU | already in config |
 | `glm46v-vision` | llama.cpp | GPU ~10.2 GiB | already in config |
 | `embedding` | llama.cpp | GPU/CPU fallback | already in config |
-| Qwen3-TTS clone (bella) | audio.cpp | **GPU** BF16 | bella voice reference |
-| Pocket-TTS streaming | audio.cpp | **CPU** | `pocket-stream` |
-| Pocket-TTS offline | audio.cpp | **CPU** | `pocket` |
-| Qwen3-ASR offline | audio.cpp | **CPU** | `qwen3-asr` |
-| Qwen3-ASR streaming | audio.cpp | **CPU** | `qwen3-asr-stream` |
+| Pocket TTS | audio.cpp | **CPU** | per `docs/audio.cpp/models/pocket_tts.md` |
+| Qwen3 ASR | audio.cpp | **CPU** | per `docs/audio.cpp/models/qwen3_asr.md` |
+| Qwen3 TTS Base | audio.cpp | **GPU** BF16 | per `docs/audio.cpp/models/qwen3_tts.md` |
 | ComfyUI | ComfyUI 0.34.2 | GPU, lazy | `/media/theww/AI/ComfyUI-Easy-Install` |
+
+Per-model details — family names, voice selection, request options — are **not listed here on
+purpose**. They are read from each model's doc at setup time, because the three families
+disagree and a summary would get it wrong.
 
 Pocket and ASR stay CPU — that is their value. They add zero VRAM pressure and can coexist
 with the LLM.
@@ -56,8 +58,8 @@ with the LLM.
 - Do not remove or rewrite the old Toolbox repo on disk. It is reference.
 - The Hermes plugin stays installed; the **API server** is what gets stopped. Anything in the
   plugin that needed the API goes inert — it is reference, not a path forward. See Task 4.
-- A custom voice is a `.wav` + transcript stored with its model under `/mnt/AI/Models/GGUF/`.
-  Nothing in the new setup may depend on the Toolbox to resolve a voice.
+- A custom voice's files live with its model under `/mnt/AI/Models/GGUF/` (our convention, not
+  a doc requirement). Nothing in the new setup may depend on the Toolbox to resolve a voice.
 - Additive first; a revert path must exist at every step.
 - **No coordination design.** If swap needs a knob to make something work, set it as swap's
   docs say and move on. Do not build a layer over it.
