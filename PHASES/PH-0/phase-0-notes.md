@@ -128,5 +128,19 @@ Critical findings, deviations and issues by task. Append under the affected task
   as configured — the UI effort selector never errors; it just collapses to
   on/off. **Affects Task 5**: no wire adaptation needed when Hermes points
   directly at swap.
+- **Upstream llama.cpp (post-2026-08-15) makes graded `reasoning_effort`
+  template-driven** — not part of any phase-0 task; recorded because it
+  qualifies D12's "two states" ceiling. Master now passes `reasoning_effort`
+  into the chat template as a kwarg, publishes per-template levels
+  (#31271) and answers rejected values with 400 (#32332); `"off"` joins
+  `"none"` as disable. Verified in the GGUFs on disk: **Qwen3.8-27B's template
+  implements graded effort** (`low`/`medium`/`xhigh` reasoning instructions,
+  `high`→`xhigh`, raises on anything else — so Hermes `minimal`/`max` would
+  400 there on a new build); **GLM-4.6V-Flash's template has no
+  `reasoning_effort` at all** (`enable_thinking` only) — graded effort can
+  never apply to it on any build. Our build (2026-08-10) predates all of it.
+  **Affects any future llama.cpp upgrade**: re-verify Task 3's thinking
+  checks; Task 3's swap config stays correct as-is (inject nothing, strip
+  nothing — the server-side kwargs merge needs exactly that).
 - llama-swap was again run manually per test and stopped after; nothing starts
   it persistently (unchanged from Task 2).
