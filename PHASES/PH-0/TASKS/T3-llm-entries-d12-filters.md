@@ -63,21 +63,14 @@ otherwise, omitted when unset. No alias, no translation needed.
 
 ### 3a — CUDA env on all four LLM entries
 
-- [ ] The same `LD_LIBRARY_PATH` block the audio entries use (see `pocket_tts` in
+- [x] The same `LD_LIBRARY_PATH` block the audio entries use (see `pocket_tts` in
       `config.yaml`) added to `embedding`, `qwen-27B-Q2`, `qwen-27B-IQ4`, `glm46v-vision`
-- [ ] Check: in a clean environment `embedding` answers an embeddings request
-- [ ] Check: in a clean environment `qwen-27B-Q2` answers a chat completion
-      (both failed without this; the audio entries are the working precedent)
+- [x] Check: in a clean environment `embedding` answers an embeddings request
+      (verified: swap started under `env -i`, 768-dim vector returned)
+- [x] Check: in a clean environment `qwen-27B-Q2` answers a chat completion
+      (verified in the same session; artifacts in `tests/inference/llms/`)
 
-### 3b — `--reasoning-format deepseek` in the chat commands
-
-D12: this is a **server flag**, not a per-request field, so it belongs in each model's `cmd`.
-Applies to `qwen-27B-Q2`, `qwen-27B-IQ4`, `glm46v-vision`; `embedding` serves no chat.
-
-- [ ] Flag added to the three chat models' `cmd`
-- [ ] Check: thoughts arrive in `reasoning_content`, `content` carries no `think` tags
-
-### 3c — Sampler defaults as `filters`
+### 3b — Sampler defaults as `filters`
 
 **Qwen** — two rows, static default is the thinking-on one:
 
@@ -107,33 +100,54 @@ filters:
 
 `max_generate_tokens: 16K` is a cap, not a sampler default — it does not belong in `filters`.
 
-- [ ] Qwen entries carry the thinking-on row, with a comment recording that the non-thinking
+- [x] Qwen entries carry the thinking-on row, with a comment recording that the non-thinking
       row is unreachable
-- [ ] GLM entry carries its single row
-- [ ] Check: a request omitting sampling params gets the configured values
-- [ ] Check: a request setting `temperature` keeps its own value
+- [x] GLM entry carries its single row
+- [x] Check: a request omitting sampling params gets the configured values
+      (echo-upstream probe: `t3-filter-forwarded-bodies.jsonl`, body A)
+- [x] Check: a request setting `temperature` keeps its own value
+      (same probe, body B — all own values pass through untouched)
 
-### 3d — `chat_template_kwargs?` for the thinking switch
+### 3c — `chat_template_kwargs?` for the thinking switch — **deviated: kwarg dropped (user decision)**
 
 ```yaml
 setParams:
   chat_template_kwargs?: { enable_thinking: true }
 ```
 
-- [ ] Added to both Qwen entries and `glm46v-vision`
-- [ ] Check (Qwen): `reasoning_effort: "none"` → no reasoning content; without it → thinking on
-- [ ] Check (GLM): same two behaviour states
+**Outcome: not applied to any entry.** Live isolation on the installed build showed the
+injected `chat_template_kwargs.enable_thinking: true` **overrides** `reasoning_effort:
+"none"` in the same request, on both Qwen and GLM (direct llama-server test: `none` alone →
+thinking off; `none` + injected kwarg → thinking on). Hermes cannot send
+`chat_template_kwargs`, so the filter would have made thinking impossible to turn off
+through swap. Both models' native template default is already thinking-on (verified), so the
+filter was redundant even where it was not harmful. Request-side `chat_template_kwargs`
+still passes through untouched when a client sends it.
+
+- [x] ~~Added to both Qwen entries and `glm46v-vision`~~ — dropped, see above
+- [x] Check (Qwen): `reasoning_effort: "none"` → no reasoning content; without it → thinking on
+      (end-to-end through swap, post-fix: `t3-qwen-q2-effort-none.json` / `t3-qwen-q2-thinking-default.json`)
+- [x] Check (GLM): same two behaviour states
+      (`t3-glm-effort-none.json` / `t3-glm-default.json`)
 
 GLM's existing entry already carries `--jinja` and `thinking_body_param: true` for this.
 
-### 3e — `stripParams: "reasoning_effort"`
+### 3e — `stripParams: "reasoning_effort"` — **dropped (user decision)**
 
 llama.cpp ignores every effort level except `none`, so the field is misleading in a request
 log once it has done its one job.
 
-- [ ] Applied to the Qwen entries
-- [ ] Check: the child's received body shows no `reasoning_effort`
-- [ ] GLM deferred pending the open question below
+**Outcome: not applied to any entry.** `reasoning_effort: "none"` is read by llama.cpp from
+the request body (`server-common.cpp:1089-1094`) and is the only thinking-off signal an
+OpenAI client can send; swap rewrites the body *before* forwarding (v279 README), so
+stripping the field would kill the off-switch for every model. The cosmetic log-noise cost
+of keeping it is accepted.
+
+- [x] ~~Applied to the Qwen entries~~ — dropped, see above
+- [x] ~~Check: the child's received body shows no `reasoning_effort`~~ — n/a; the echo probe
+      confirmed swap forwards the field untouched
+- [x] ~~GLM deferred pending the open question below~~ — resolved: 3e would break GLM
+      identically (verified: GLM turns thinking off on `none` only while the field survives)
 
 ### 3f — Rewrite the stale header comment
 
@@ -146,22 +160,26 @@ Two parts of that comment:
   filter clobbers the request's own. That is why 3d uses `?`.
 - **Now wrong:** the conclusion, which would misdirect whoever edits this next.
 
-- [ ] Header rewritten to describe filters as the mechanism, naming no proxy as source of truth
-- [ ] `PHASES/PH-0/phase-0-notes.md` updated
-- [ ] Final Brief written below
-- [ ] Committed
+- [x] Header rewritten or removed entirely. Describe only what is strictly necessary if necessary, naming no proxy as source of truth
+      (new header documents the `?` semantics, the native-default-on / `none`-off design,
+      and forbids re-adding a kwarg injection or a `reasoning_effort` strip)
+- [x] `PHASES/PH-0/phase-0-notes.md` updated
+- [x] Final Brief written below
+- [x] Committed
 
-## Open — verify, do not assume
+## Open — verify, do not assume (all resolved)
 
-- **Does 3e break GLM?** Its template reads the thinking switch; confirm the switch arrives via
-  `chat_template_kwargs.enable_thinking` and does not rely on `reasoning_effort` surviving into
-  the body. Apply 3e to GLM only after that is settled.
-- **Do the LLM entries need a `capabilities` block** the way the audio ones have? Only if
-  something queries it.
-- **Which model does a vision request land on?** Qwen-27B has `vision: false` in its metadata,
-  so vision should route to `glm46v-vision`. Confirm, because 3c/3d behave per-model.
-- **Is Qwen's unreachable non-thinking row acceptable in practice?** If not it is a
-  client-side concern — there is no swap-side route.
+- **Does 3e break GLM?** — Yes, identically to Qwen: `reasoning_effort: "none"` must
+  survive into the body; GLM's off-switch does not depend on `chat_template_kwargs`
+  reaching it. 3e dropped entirely (user decision).
+- **Do the LLM entries need a `capabilities` block?** — No: nothing in phase 0 queries it
+  (unlike `/v1/audio/voices`, which is answered from config for audio). Not added.
+- **Which model does a vision request land on?** — Swap routes purely by the request's
+  `model` value; `metadata.vision` is informational. Vision lands on `glm46v-vision` iff
+  the client names it — a Task 5 (Hermes wiring) concern, nothing swap-side.
+- **Is Qwen's unreachable non-thinking row acceptable in practice?** — Accepted ceiling,
+  recorded in the entry comment. If it ever matters, the fix is client-side (send explicit
+  sampling params with the off request); there is no swap-side route.
 
 ## Revert
 
@@ -174,6 +192,49 @@ D12 assumes **no proxy between Hermes and swap**. Task 5 deletes the `Toolbox` p
 these filters become the whole thinking policy. If Task 5 is reverted, the old policy layer
 would double-apply on top of these filters — the two are not designed to coexist.
 
+The thinking policy that reaches Task 5, verified live: **no body field → thinking on
+(native template default); `reasoning_effort: "none"` → thinking off.** Hermes's existing
+wire format already produces exactly this — no alias, no translation needed. Two hard
+constraints for whoever edits the config next: never inject
+`chat_template_kwargs.enable_thinking` via filters (it overrides the `"none"` switch), and
+never strip `reasoning_effort`.
+
 ## Final Brief
 
-_To be written on completion._
+All additive changes are live in `/mnt/AI/AI_Runtimes/llama-swap/config.yaml` and verified
+against the running v279 binary and the installed llama.cpp build. Artifacts in
+`tests/inference/llms/`.
+
+- **3a done.** The audio entries' `LD_LIBRARY_PATH` env block is on all four LLM entries.
+  Verified with swap started under `env -i` (no CUDA libs anywhere in the parent
+  environment): `embedding` answers `/v1/embeddings` (768-dim vector),
+  `qwen-27B-Q2` answers a chat completion.
+- **`--reasoning-format deepseek` added** to the three chat cmds (`embedding` is not a chat
+  model). Verified on both families: thinking arrives in `message.reasoning_content`,
+  `content` carries no `think` tags.
+- **3b done.** Qwen entries carry the thinking-on row (temperature 1.0, top_p 0.95,
+  presence_penalty 1.5) with the unreachable-row comment; GLM carries its single published
+  row (top_p 0.6, top_k 2, temperature 0.8, repetition_penalty 1.1). Verified with a
+  scratch echo upstream on a second swap instance
+  (`t3-filter-forwarded-bodies.jsonl`): omitted params are injected, request-supplied
+  values pass through untouched.
+- **3c deviated — kwarg dropped (user decision).** Live isolation proved the injected
+  `chat_template_kwargs?: { enable_thinking: true }` overrides `reasoning_effort: "none"`
+  on both Qwen and GLM — it is an override, not a default, and it would have been the one
+  way to break D12's two-state design, since Hermes cannot send `chat_template_kwargs`.
+  Both models' native default is thinking-on, so nothing is lost. The two states are now:
+  no body field → thinking on; `reasoning_effort: "none"` → thinking off. Verified
+  end-to-end through swap for both models, in both states.
+- **3e dropped (user decision).** `reasoning_effort` must survive to llama.cpp — it is the
+  off-switch. The field stays in the body; graded values remain ignored by llama.cpp
+  (verified earlier: only the literal `"none"` is honoured).
+- **3f done.** Header rewritten: documents the `?` set-if-undefined semantics, the
+  native-default-on / `"none"`-off design, and forbids re-adding a kwarg injection or a
+  `reasoning_effort` strip. No proxy named as source of truth.
+- **Open questions resolved** (see the Open section): no `capabilities` block (nothing
+  queries it); vision routing is client-driven — a Task 5 wiring concern; Qwen's
+  unreachable non-thinking sampling row stands as the accepted ceiling.
+
+Machine state: swap and all upstreams stopped after testing; GPU back at its ~690 MiB
+baseline. Revert = remove the added `env:`, `filters:` blocks and `--reasoning-format`
+flags, restore the old header (its conclusion line is quoted in the 3f description above).

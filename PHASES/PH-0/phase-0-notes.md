@@ -77,3 +77,46 @@ Critical findings, deviations and issues by task. Append under the affected task
   `capabilities.voices` list. `GET /v1/audio/voices?model=<id>` is answered from
   swap config and does **not** start the model. **Affects Task 4**: Hermes TTS can
   offer voice choice by passing the field through; no separate wrapper needed.
+
+---
+
+## Task 3 — LLM entries: D12 collapse, CUDA env, thinking filters
+
+- **All four LLM entries now carry the CUDA `LD_LIBRARY_PATH` env block** (same
+  as the audio entries), and the three chat cmds carry `--reasoning-format
+  deepseek`. Verified with swap started under `env -i`: `embedding` answers
+  embeddings, `qwen-27B-Q2` answers chat. Artifacts in `tests/inference/llms/`.
+- ⚠ **The D12 `chat_template_kwargs?: { enable_thinking: true }` filter is
+  actively harmful — dropped (user decision).** Verified live on the installed
+  build: an injected `enable_thinking: true` **overrides**
+  `reasoning_effort: "none"` in the same request, on both Qwen and GLM
+  (`none` alone → thinking off; `none` + injected kwarg → thinking on). Hermes
+  cannot send `chat_template_kwargs`, so the filter would have made thinking
+  impossible to turn off through swap. Both models' native template default is
+  already thinking-on, so the filter was redundant even where not harmful.
+  Request-side `chat_template_kwargs` still passes through when a client sends
+  it. **Affects Task 5**: the two states are "no field → thinking on" and
+  `reasoning_effort: "none"` → thinking off; Hermes's existing wire format
+  already does this — never re-introduce a kwarg filter.
+- ⚠ **`stripParams: "reasoning_effort"` (task 3e) dropped (user decision).**
+  `reasoning_effort: "none"` is read from the request body by llama.cpp itself
+  (`server-common.cpp:1089-1094`) and is the only thinking-off signal an OpenAI
+  client has; swap rewrites the body **before** forwarding (v279 README), so
+  stripping it would break thinking-off on every model. Never strip it.
+- **swap v279 `filters` semantics verified live** (scratch echo upstream on a
+  second swap instance): `setParams` with trailing `?` = set-if-undefined at the
+  top-level key; a request carrying the key keeps its own value; omitted keys
+  are injected; `reasoning_effort` forwards untouched. Evidence:
+  `tests/inference/llms/t3-filter-forwarded-bodies.jsonl`.
+- **No `capabilities` block on the LLM entries:** nothing in phase 0 queries it
+  (unlike `/v1/audio/voices` for audio).
+- **Vision routing is client-driven:** swap routes purely by the request's
+  `model` value; `metadata.vision` is informational. Vision lands on
+  `glm46v-vision` only if the request names it — **affects Task 5** (the Hermes
+  provider wiring must name `glm46v-vision` for vision requests).
+- **Second llama-swap instance pitfall (testing only):** a second instance
+  with its own config allocates `${PORT}` from the same default range
+  (`startPort` 5800) and collides with the main instance's ports. Set
+  `startPort:` explicitly in scratch configs used for probing.
+- llama-swap was again run manually per test and stopped after; nothing starts
+  it persistently (unchanged from Task 2).

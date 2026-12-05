@@ -1,0 +1,2 @@
+{"model":"echo","messages":[{"role":"user","content":"minimal"}],"presence_penalty":1.5,"temperature":1,"top_p":0.95}
+{"model":"echo","temperature":0.5,"top_p":0.5,"presence_penalty":1.0,"messages":[{"role":"user","content":"all own"}]}
