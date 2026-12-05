@@ -66,7 +66,14 @@ serves no chat and does not need it.
 
 ### 3c — Sampler defaults per model as `filters`
 
-Per-model, from the D12 table. Constants only, **with `?`** so an explicit request value wins:
+**Qwen (two states, from D12):**
+
+| | temperature | top_p | presence_penalty |
+|---|---|---|---|
+| thinking on | 1.0 | 0.95 | 1.5 |
+| thinking off | 0.7 | 0.8 | 1.5 |
+
+Constants only, **with `?`** so an explicit request value wins:
 
 ```yaml
 filters:
@@ -76,9 +83,25 @@ filters:
     presence_penalty?: 1.5
 ```
 
-Same shape for `qwen-27B-IQ4` and `glm46v-vision`. Record in each entry's comment which
-state these are the defaults for, because the table has two rows and only one can be a static
-default.
+The table has two rows and a static default is only one of them, so pick the **thinking-on**
+row and record in the entry's comment that a non-thinking request is not getting its own
+sampler defaults — llama.cpp cannot switch them per request, because `setParams` cannot
+transform. This is D12's accepted ceiling, not an oversight.
+
+**GLM-4.6V has one set of parameters, not two.** Its published recommendation is a single
+profile with no thinking/non-thinking split:
+
+```yaml
+filters:
+  setParams:
+    top_p?: 0.6
+    top_k?: 2
+    temperature?: 0.8
+    repetition_penalty?: 1.1
+```
+
+`max_generate_tokens: 16K` is a cap, not a sampler default — do not put it in `filters`; it
+belongs wherever the request or the context window already constrains output length.
 
 **Check:** a request that omits sampling params gets the configured values; a request that
 sets `temperature` keeps its own value.
@@ -95,8 +118,13 @@ request that carries its own `chat_template_kwargs` — exactly the failure the 
 header comment warned about. With it, Hermes's `reasoning_effort: "none"` turns thinking off
 before the template runs, so this default never conflicts.
 
-**Check:** request with `reasoning_effort: "none"` → no reasoning content. Request without it
-→ thinking on, matching the model's template default.
+**Applies to Qwen only.** GLM's docs describe no thinking/non-thinking difference, so adding
+a switch to it would be inventing behaviour. `glm46v-vision` keeps 3c's single parameter set
+and no `enable_thinking` default.
+
+**Check:** Qwen — request with `reasoning_effort: "none"` → no reasoning content; request
+without it → thinking on, matching the template default. GLM — thinking behaves however its
+own template does, unchanged by us.
 
 ### 3e — `stripParams: "reasoning_effort"`
 
@@ -122,13 +150,15 @@ truth.
 
 ## Open — verify, do not assume
 
-- **Does `glm46v-vision` need different thinking treatment?** D12 says GLM-specific sampling
-  plus `enable_thinking=false` only, keyed to that model. Confirm from its behaviour, not from
-  the old policy code.
 - **Do the LLM entries need a `capabilities` block** the way the audio ones have? Only if
   something queries it. Test before adding.
-- **Hermes's STT/vision paths** go through the same provider — confirm D12's two-state
-  behaviour holds for vision requests too, or record the exception.
+- **Does `stripParams: "reasoning_effort"` hurt GLM?** GLM's docs say nothing about effort
+  levels. If its template or llama.cpp reads the field for anything, stripping it would break
+  that. Verify on a GLM request before applying 3e to it.
+- **Does Hermes's vision path honour the same two-state behaviour for Qwen**, or does vision
+  route only to GLM? Confirm which model a vision request actually lands on.
+- **Qwen's non-thinking sampler row is unreachable** with static filters (see 3c). Confirm
+  that is acceptable in practice — if not, it is a client-side concern, not a swap one.
 
 ## Revert
 
