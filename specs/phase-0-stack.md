@@ -54,8 +54,10 @@ with the LLM.
 - Pocket-TTS **must** stay CPU-only.
 - ASR is Qwen3-ASR 0.6B Q8 (WER 5.9% vs whisper 14.7% on the user's own accent).
 - Do not remove or rewrite the old Toolbox repo on disk. It is reference.
-- In Hermes, the plugin stays registered (it is the integration reference); the **API server**
-  is what gets stopped. See Task 4.
+- The Hermes plugin stays installed; the **API server** is what gets stopped. Anything in the
+  plugin that needed the API goes inert — it is reference, not a path forward. See Task 4.
+- A custom voice is a `.wav` + transcript stored with its model under `/mnt/AI/Models/GGUF/`.
+  Nothing in the new setup may depend on the Toolbox to resolve a voice.
 - Additive first; a revert path must exist at every step.
 - **No coordination design.** If swap needs a knob to make something work, set it as swap's
   docs say and move on. Do not build a layer over it.

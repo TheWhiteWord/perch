@@ -19,6 +19,23 @@ is non-zero (it is 0 on v197).
 
 ## Task 2 — Move audio.cpp models under swap
 
+**Voice references are files on disk, not app state.** This is what makes the new setup
+independent: a custom voice is a `.wav` + its transcript sitting in the GGUF folder
+audio.cpp already reads. Nothing else knows about it.
+
+**Files needed for a Qwen clone voice** (from `model_specs/qwen3_tts.json`):
+
+| Request option | Required | Note |
+|---|---|---|
+| `voice_ref` (audio path) | yes | the reference `.wav` |
+| `reference_text` | yes, unless `x_vector_only_mode: true` | transcript of that wav |
+| `x_vector_only_mode` | no | skips `reference_text` at some cost in fidelity |
+| `voice_id` | no | *built-in* presets from the CustomVoice checkpoint — not custom voices |
+
+Pocket's voices are `.safetensors` speaker embeddings, not wavs. On disk today:
+`PocketTTS-GGUF/english/embeddings/*.safetensors` — 26 named voices including `alba`
+(the packaged default). Selected by `voice_id`.
+
 **Do:** two audio.cpp servers, one per backend, each holding its models in one process.
 
 - **GPU** (`backend: cuda`, `threads: 4`, `max_loaded_models: 1`):
@@ -30,27 +47,31 @@ is non-zero (it is 0 on v197).
   `qwen3-asr` / `qwen3-asr-stream` — family `qwen3_asr`, modes `offline` / `streaming`,
   `/mnt/AI/Models/GGUF/Qwen3-ASR-0.6B-GGUF/qwen3-asr-0.6b-q8_0.gguf`
 
-Binary: `/mnt/AI/AI_Runtimes/audio.cpp/audiocpp_server`. Voice reference:
-`/mnt/AI/AI_Runtimes/audio.cpp/voice-library` (bella).
+Binary: `/mnt/AI/AI_Runtimes/audio.cpp/audiocpp_server`. Server-level `voice_dir`
+names a directory of voice references; the current bella files are in
+`/mnt/AI/AI_Runtimes/audio.cpp/voice-library/` (`bella.wav` + `prompt_text`).
 
-Each server becomes a swap model with `cmd` starting it, plus `checkEndpoint`.
+**Where a voice lives.** The voice belongs beside the model it clones, so the setup survives
+the Toolbox disappearing:
 
-**Already established — do not re-test.** audio.cpp renders bella correctly (BF16) and
-Pocket correctly on CPU; Qwen3-ASR transcribes your accented speech at 5.9% WER vs whisper's
-14.7%. Those runs are the reason these models were chosen. Evidence lives in
-`Toolbox_API/output/ab-test/` (5 wavs) if you want to compare by ear.
+```
+/mnt/AI/Models/GGUF/Qwen3-TTS-12Hz-1.7B-Base-GGUF/voices/bella.wav
+/mnt/AI/Models/GGUF/Qwen3-TTS-12Hz-1.7B-Base-GGUF/voices/bella.txt   ← reference_text
+```
 
-**What Task 2 must actually prove is the new part — swap in the middle:**
+`voice_dir` then points at the model's `voices/` directory. Creating *new* voices — the
+recording, the transcript, any VoiceDesign work — is the Toolbox plugin's job and later
+perhaps an app's. perch consumes what is on disk and nothing more.
 
 **Check:**
 1. `curl :8080/v1/models` lists all five model ids.
-2. **One audio.cpp process serves several models.** Warn on the GPU server, then request a
-   second model on the same server: it responds without a restart. (No A/B test ever placed
-   two models in one process — this shape is unproven until you run it.)
+2. **One audio.cpp process serves several models.** Load one, request another on the same
+   server: it responds without a restart. (No A/B test ever placed two models in one
+   process — this shape is unproven until you run it.)
 3. A request through swap reaches audio.cpp and returns audio — i.e. swap routes the audio
    path at all. If it does not, the config shape changes (see ⚠ below).
-4. Transcribe one short clip through swap and read the text. Any clip will do; accuracy was
-   settled earlier, this only proves the route works.
+4. A cloned voice served from the model's own `voices/` directory produces speech — proving
+   the voice is independent of any app.
 
 **Revert:** remove the entries; both servers still run standalone.
 
@@ -76,35 +97,37 @@ Copy it, do not tune it. If swap does not evict ComfyUI on its own, that is fine
 
 ---
 
-## Task 4 — Remove the Toolbox from Hermes
+## Task 4 — Stop the Toolbox API
 
-**Do:** start with a clean slate. Nothing from the old implementation is to be preserved,
-and **nothing is to be inferred from how it worked** — no copying its provider shape, its
-command-wrapper TTS, its image settings. Read Hermes's own docs for the correct way to do
-each thing, and do it that way.
+**Do:** the API server at `/mnt/AI/Projects/Toolbox_API` stops being part of the inference
+path. Nothing should start it. Do not delete the repo — it stays on disk as reference, along
+with the Hermes plugin.
 
-Remove, in this order:
+**Nothing about the new setup may be shaped by how the old one worked.** The plugin's
+`:8000` provider, its TTS command wrapper, its image settings — all of that dies with the
+server. Read Hermes's docs for the correct way to reach models and TTS, and wire it that way;
+the result may look nothing like what the plugin does today.
 
-1. Plugin: drop `toolbox` from `plugins.enabled` and its `plugins.entries` block.
-   Move `~/.hermes/plugins/toolbox` out of the tree (keep it — it is reference, not in use).
-2. TTS: `tts.provider: toolbox-pocket` / `tts.streaming.provider: toolbox` and the entire
-   `tts.providers.*` command-wrapper config. Replace with whatever Hermes supports natively
-   once audio lives under swap.
-3. Custom provider `Toolbox` — **delete it outright. Do not repoint it.** Then create a new
-   provider entry for swap, configured the way Hermes's own docs prescribe. The old entry
-   carries assumptions from the dead implementation (its model list, `discover_models`,
-   `api_key: sk-local`) and repointing would inherit them. **Check Hermes's docs, do not
-   assume the custom-provider shape is right.**
-4. `tts_toolbox`, `toolbox_images` config keys and any `known_plugin_toolsets` entry.
+1. **Stop and disable the Toolbox API server.**
+2. **Delete the `Toolbox` custom provider** (`base_url: :8000`, `api_key: sk-local`,
+   `discover_models: false`, nine model keys). Do not repoint it — those settings encode the
+   old implementation. **Create a new provider** for swap, configured as Hermes's docs
+   prescribe.
+3. **TTS:** `tts.provider: toolbox-pocket` and its command wrapper both go through `:8000`.
+   Replace with a native Hermes TTS path or a thin command provider that talks to swap —
+   decide by testing which works, not by copying the wrapper.
+4. **The plugin stays installed but is now inert** for anything that needed the API. Its TTS
+   command wrapper and comfy calls hardcode `:8000`. Leave them broken rather than repointing
+   them; they are reference, and repointing would carry the old assumptions forward. Note
+   which tools no longer work.
 
-**Check:** `hermes` starts with no `toolbox` references left in `config.yaml`
-(`grep -i toolbox ~/.hermes/config.yaml` → empty). Chat, TTS and STT work through the new
-path. No orphan skill/toolset entries in the tool list.
+**Check:** with the Toolbox API stopped, Hermes chat works; TTS works through whichever path
+was chosen; `hermes` starts clean. `grep -i 8000 ~/.hermes/config.yaml` returns nothing for
+inference.
 
-**Revert:** restore `config.yaml` from the pre-task copy and move the plugin directory back.
+**Revert:** restart the Toolbox API and restore `config.yaml` from the snapshot.
 
-⚠ Before deleting anything, snapshot `~/.hermes/config.yaml` and save a backup in the toolbox plugin directory as reference (`/mnt/AI/Projects/Plugins/Hermes/toolbox`)— this is the one task that
-edits live user config, and it touches TTS, STT and providers at once.
+⚠ Snapshot `~/.hermes/config.yaml` before starting — this touches providers and TTS at once.
 
 ---
 
