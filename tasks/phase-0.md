@@ -8,7 +8,7 @@ Nothing here touches perch code.
 ## Task 1 — Upgrade llama-swap to v279+
 
 **Do:** replace the v197 binary in `/mnt/AI/AI_Runtimes/llama-swap/`. Keep the old one as
-`llama-swap.v197.bak` until the last task passes.
+`llama-swap.v197.bak` until the last task passes, than remove it.
 
 **Check:** `./llama-swap --version` reports ≥ v279, and `strings llama-swap | grep -c comfyui`
 is non-zero (it is 0 on v197).
@@ -19,20 +19,28 @@ is non-zero (it is 0 on v197).
 
 ## Task 2 — Move audio.cpp models under swap
 
-**Do:** one audio.cpp server entry per *backend*, not per mode. audio.cpp allows multiple
-models in one process; the A/B files used separate servers only for isolation.
+**Do:** two audio.cpp servers, one per backend, each holding its models in one process.
 
-- GPU server: `backend: cuda`, holds `qwen3-clone` (BF16).
-- CPU server: `backend: cpu`, holds `pocket-stream`, `pocket`, `qwen3-asr`,
-  `qwen3-asr-stream`.
+- **GPU** (`backend: cuda`, `threads: 4`, `max_loaded_models: 1`):
+  `qwen3-clone` — family `qwen3_tts`, task `tts`, mode `offline`,
+  `/mnt/AI/Models/GGUF/Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-bf16.gguf`
+- **CPU** (`backend: cpu`, `threads: 8`, `max_loaded_models: 1`):
+  `pocket-stream` / `pocket` — family `pocket_tts`, modes `streaming` / `offline`,
+  `/mnt/AI/Models/GGUF/PocketTTS-GGUF/english/pocket-tts-english-q8_0.gguf`
+  `qwen3-asr` / `qwen3-asr-stream` — family `qwen3_asr`, modes `offline` / `streaming`,
+  `/mnt/AI/Models/GGUF/Qwen3-ASR-0.6B-GGUF/qwen3-asr-0.6b-q8_0.gguf`
 
-Each becomes a swap model with `cmd` starting the respective audio.cpp server.
-`max_loaded_models: 1` per process.
+Binary: `/mnt/AI/AI_Runtimes/audio.cpp/audiocpp_server`. Voice reference:
+`/mnt/AI/AI_Runtimes/audio.cpp/voice-library` (bella).
 
-**Check:** `curl :8080/v1/models` lists all five; requesting `qwen3-clone` produces audio
-identical in length (±2%) to `output/ab-test/audiocpp_bella_bf16.wav`.
+Each server becomes a swap model with `cmd` starting it, plus `checkEndpoint`.
 
-**Revert:** remove the entries; the old A/B JSON files still work standalone.
+**Check:** `curl :8080/v1/models` lists all five. Synthesize the same sentence with
+`qwen3-clone` and with `pocket`, and listen: bella's voice, no artifacts, no pacing
+regression. Transcribe a recorded clip with `qwen3-asr` and read the text — it must match
+what was said.
+
+**Revert:** remove the entries; both servers still run standalone.
 
 ⚠ Open: whether swap can route *TTS-specific* paths to a model (`/v1/audio/speech`). Verify
 before writing config — if swap only routes OpenAI-compatible chat paths, audio needs a
@@ -83,7 +91,7 @@ path. No orphan skill/toolset entries in the tool list.
 
 **Revert:** restore `config.yaml` from the pre-task copy and move the plugin directory back.
 
-⚠ Before deleting anything, snapshot `~/.hermes/config.yaml` — this is the one task that
+⚠ Before deleting anything, snapshot `~/.hermes/config.yaml` and save a backup in the toolbox plugin directory as reference (`/mnt/AI/Projects/Plugins/Hermes/toolbox`)— this is the one task that
 edits live user config, and it touches TTS, STT and providers at once.
 
 ---

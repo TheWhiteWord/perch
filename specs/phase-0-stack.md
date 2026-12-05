@@ -25,9 +25,8 @@ we do not design around it.
   absent (defaults to `group`).
 - Models already defined: `embedding` (persistent group), `qwen-27B-Q2`, `qwen-27B-IQ4`,
   `glm46v-vision` (mutually exclusive group).
-- audio.cpp configs exist as A/B test files only (`ab-server-bf16.json`, `ab-pocket.json`,
-  `ab-asr.json`), each its own server on ports 8189/8190/8191. Separate servers per mode is
-  an artifact of testing, not a requirement.
+- audio.cpp is installed at `/mnt/AI/AI_Runtimes/audio.cpp/audiocpp_server`, with the bella
+  voice reference in `voice-library/`. No server config exists yet — Task 2 writes it.
 - Hermes currently reaches inference through a custom provider named `Toolbox` at `:8000`,
   with TTS via a command wrapper from the same plugin. Both go in Task 4.
 
@@ -39,11 +38,11 @@ we do not design around it.
 | `qwen-27B-IQ4` | llama.cpp | GPU | already in config |
 | `glm46v-vision` | llama.cpp | GPU ~10.2 GiB | already in config |
 | `embedding` | llama.cpp | GPU/CPU fallback | already in config |
-| Qwen3-TTS clone (bella) | audio.cpp | **GPU** BF16 | `ab-server-bf16.json` |
-| Pocket-TTS streaming | audio.cpp | **CPU** | `ab-pocket.json` (`pocket-stream`) |
-| Pocket-TTS offline | audio.cpp | **CPU** | `ab-pocket.json` (`pocket`) |
-| Qwen3-ASR offline | audio.cpp | **CPU** | `ab-asr.json` (`qwen3-asr`) |
-| Qwen3-ASR streaming | audio.cpp | **CPU** | `ab-asr.json` (`qwen3-asr-stream`) |
+| Qwen3-TTS clone (bella) | audio.cpp | **GPU** BF16 | bella voice reference |
+| Pocket-TTS streaming | audio.cpp | **CPU** | `pocket-stream` |
+| Pocket-TTS offline | audio.cpp | **CPU** | `pocket` |
+| Qwen3-ASR offline | audio.cpp | **CPU** | `qwen3-asr` |
+| Qwen3-ASR streaming | audio.cpp | **CPU** | `qwen3-asr-stream` |
 | ComfyUI | ComfyUI 0.34.2 | GPU, lazy | `/media/theww/AI/ComfyUI-Easy-Install` |
 
 Pocket and ASR stay CPU — that is their value. They add zero VRAM pressure and can coexist
