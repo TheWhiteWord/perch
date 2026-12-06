@@ -55,6 +55,15 @@ the agent session (comfy-mcp's launch/stop/restart trio), the user (launcher +
 full-page UI), or perch (decision 2026-12-06: the panel gets start / stop / restart).
 The swap⇄ComfyUI OOM question is its own discussion.
 
+**One server, no modes (live-verified 2026-12-06):** there is no "headless" vs
+"web UI" ComfyUI — `main.py` always serves the frontend on the same `:8188` as the
+API (`system_stats` reports `required_frontend_version`; no headless flag exists).
+"Headless" means nobody has the tab open. `run_comfyui_desktop.sh` is the same server
+plus a pywebview window (same port, own pid file — not a second instance). So perch's
+start/stop/restart and the agent's trio drive the same process, and the user's
+full-page UI is available at `127.0.0.1:8188` whenever it runs — the row can offer
+an "open UI" link. One shared lifecycle: an agent stop closes the user's tab too.
+
 **Mechanism (decided, amended same day):** start spawns the existing `comfyui`
 launcher (`~/.local/bin/comfyui`, on PATH — the user's own command) detached, output
 captured to a log. Stop is the venv comfy-cli's `comfy stop --port 8188`

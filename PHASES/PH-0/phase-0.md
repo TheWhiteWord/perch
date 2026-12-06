@@ -148,12 +148,13 @@ existing MCP lifecycle tools and the launcher are the whole story.
 **Check:** swap config has no ComfyUI entry; the trio and the launcher behave as today.
 
 **Perch's scope:** swap's panel, plus ComfyUI start / stop / restart buttons (decision
-2026-12-06, amended: reuse the user's own launcher). Start spawns `~/.local/bin/comfyui`
-(the `comfyui` command, on PATH) detached; stop is the venv comfy-cli's
-`comfy stop --port 8188`, which reaches any holder of :8188 — perch-started,
-agent-trio-started, or manual. No supervision: buttons only, perch keeps nothing alive.
-Headless agent work stays visible through the agent; your own sessions through the
-full-page UI. What the row displays is phase-1 research.
+2026-12-06, amended: reuse the user's own launcher). One server serves everyone — the
+agent's trio, perch's buttons and the manual `comfyui` command all drive the same
+process at `:8188`, and the web UI is always available there while it runs (no
+headless/UI modes; "open UI" is a link, not a launch). Start spawns
+`~/.local/bin/comfyui` detached; stop is the venv comfy-cli's `comfy stop --port 8188`,
+which reaches any holder of :8188. No supervision: buttons only, perch keeps nothing
+alive. What the row displays is phase-1 research.
 
 **Revert:** n/a — nothing was changed.
 
