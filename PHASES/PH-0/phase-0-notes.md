@@ -224,7 +224,7 @@ Critical findings, deviations and issues by task. Append under the affected task
   upstream), so swap's `/comfyui/` endpoint is unusable from the agent's tools regardless.
 - **A systemd unit was proposed and abandoned same day:** it answered keep-alive-across-
   boots, which nobody asked for. `~/.config/systemd/user/comfyui.service` was written but
-  never enabled — delete on approval.
+  never enabled; deleted 2026-12-06 on approval. No comfy systemd unit exists.
 - **Task 4 rewritten** as a decision record (no machine work); spec, design-intent,
   README and phase-1 brief updated to match.
 - **Perch scope settled (same day, user; mechanism amended after a live check):** swap's
