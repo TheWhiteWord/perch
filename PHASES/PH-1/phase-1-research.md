@@ -48,17 +48,15 @@ Candidates to verify (not a complete list):
 4. Does `/api/performance` see VRAM consumed *inside* a child process, or only its own loads?
 5. Failure surface: when a model's `cmd` fails, is there any endpoint that says so?
 
-## B. ComfyUI — visibility only
+## B. ComfyUI — display questions only
 
-ComfyUI is supervised by systemd --user (`comfyui.service`), not swap: lifecycle is
-`systemctl --user start/stop/is-active comfyui`, logs are `journalctl --user -u comfyui`.
-Swap⇄ComfyUI VRAM coordination is the open OOM discussion — not here. The questions here:
-**what perch can display**, and the two already-public control actions (start / stop).
+ComfyUI stays out of swap with no supervisor: lifecycle belongs to whoever needs it —
+the agent session (comfy-mcp's launch/stop/restart trio) or the user (launcher +
+full-page UI). perch does not manage it; the swap⇄ComfyUI OOM question is its own
+discussion. The only question here: **is anything ComfyUI-side worth displaying at all.**
 
 | Area | Source | Question |
 |---|---|---|
-| Lifecycle | `systemctl --user is-active / show comfyui` | ActiveState + substate enough for a row? What do crash/restart cycles look like? |
-| Logs | `journalctl --user -u comfyui -n N` | Cheap enough for a "why did it die" view? |
 | Stats | `GET /system_stats` (direct `:8188`) | `vram_free` vs `torch_vram_free` — which honestly says "a checkpoint is loaded"? |
 | Queue | `GET /queue` | `queue_running`, `queue_pending` shape |
 | Jobs | `GET /api/jobs`, `/api/jobs/{id}` | Is there a current-job row worth showing? |
@@ -69,13 +67,13 @@ Swap⇄ComfyUI VRAM coordination is the open OOM discussion — not here. The qu
 
 1. Can ComfyUI report **which checkpoint** it currently holds? If not, the panel can only
    show memory, not names — that changes what the UI can promise.
-2. What does `systemctl --user show comfyui` expose cheaply (ActiveState, substate,
-   ExecMainPID, NRestarts) — enough for a row without journal polling?
+2. Should perch show ComfyUI at all — or is agent-report (headless case) + full-page
+   UI (manual case) already the whole visibility story?
 3. Cost of polling `/system_stats` and `/queue` while a panel is open.
 
-Explicitly **out of scope**: `POST /free`, allocation contracts, and the swap⇄ComfyUI OOM
-coordination — that is its own upcoming discussion. Keeping ComfyUI alive is systemd's
-job and solved; `systemctl --user start/stop` are the only control actions here.
+Explicitly **out of scope**: ComfyUI lifecycle (owned by the agent session and the
+user, not perch), `POST /free`, allocation contracts, and the swap⇄ComfyUI OOM
+coordination — that is its own upcoming discussion.
 
 ## C. Stack and integration
 

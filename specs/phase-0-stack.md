@@ -1,23 +1,23 @@
 # Phase 0 — make llama-swap the whole inference plane
 
 **Goal:** every model server on this machine — LLM, TTS, ASR — is started, stopped and
-accounted for by llama-swap. ComfyUI is not a model server and does not go under swap:
-it is a long-lived application supervised by systemd --user (`comfyui.service`,
-loopback :8188), started and stopped with `systemctl --user`, never swapped or evicted.
+accounted for by llama-swap. ComfyUI never goes under swap: it is driven by whoever
+needs it — the agent session (comfy-mcp lifecycle tools) or you (launcher, full UI).
+No supervisor, no boot persistence; a crash means dead until the next start, accepted.
 
 **Why first:** perch is a panel over a state that does not exist yet. Settle the plane, then
 panel it.
 
 **Not in scope:** perch code, and any coordination logic. Phase 0 ends with swap serving
-every model server and ComfyUI supervised by systemd. VRAM coordination between ComfyUI
-and the LLMs (the OOM problem) is deliberately the next discussion, on top of this layout.
+every model server. VRAM coordination between ComfyUI and the LLMs (the OOM problem) is
+deliberately the next discussion, on top of this layout.
 
 ## Acceptance
 
 1. `llama-swap` v279+ running, `GET /running` lists every model below.
 2. Chat, TTS and ASR all work through swap at the same quality as today.
-3. ComfyUI runs as the systemd --user unit `comfyui`: `systemctl --user start/stop` work,
-   `journalctl --user -u comfyui` carries its logs, `:8188` responds while active.
+3. ComfyUI never appears in swap's `/running` — it stays out of swap; the agent's
+   comfy-mcp trio and the manual launcher behave as they do today.
 4. `GET /api/performance` returns per-device series.
 
 ## What D12 removes (no task needed — it deletes itself)
@@ -67,8 +67,8 @@ disagree and a summary would get it wrong.
 Pocket and ASR stay CPU — that is their value. They add zero VRAM pressure and can coexist
 with the LLM.
 
-ComfyUI is not in the table and never goes under swap: it is a long-lived app supervised
-by systemd --user (Task 4).
+ComfyUI is not in the table: it stays out of swap, with no supervisor — started and
+stopped by the agent session (comfy-mcp trio) or by hand (Task 4 records the decision).
 
 ## Constraints carried over
 

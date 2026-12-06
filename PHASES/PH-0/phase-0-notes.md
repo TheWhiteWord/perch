@@ -210,28 +210,26 @@ Critical findings, deviations and issues by task. Append under the affected task
 
 ---
 
-## Task 4 — ComfyUI under systemd --user (not swap)
+## Task 4 — ComfyUI stays out of swap; the agent session owns its lifecycle
 
-- **Decision (2026-12-06, user):** ComfyUI never becomes a swap model. Re-derivation from
-  scratch (assuming swap's `/comfyui/` feature did not exist) showed ComfyUI is a long-lived
-  app, not a request-routed model: keep-alive across logout, crash restart, logs and
-  start/stop are exactly systemd --user's native job, and idle authoring sessions survive
-  LLM loads by construction instead of by TTL/group tuning.
-- **Second, independent blocker:** comfy-cli (and therefore the comfy MCP server) cannot
-  target a base URL containing a path — `/` is in the rejected host charset
-  (`comfy_cli/host_port.py` `_UNSAFE_HOST_CHARS`), and `COMFYUI_URL` explicitly refuses
-  reverse-proxy paths. Swap's `/comfyui/` endpoint is unusable from the agent's tools
-  regardless (llama-swap#1137 confirms upstream; filed comfy-cli#904 there).
-- **Layout:** swap keeps owning LLM/TTS/ASR unchanged; `comfyui.service` (written, not yet
-  enabled) runs the existing `~/.local/bin/comfyui` shim on fixed loopback :8188; the
-  agent's comfy-mcp targets `:8188` directly (its default — no `COMFYUI_URL` needed);
-  perch reads swap's APIs plus `:8188/system_stats`,`/queue` and drives lifecycle via
-  `systemctl --user`. Two independent adapters in perch, no shared abstraction.
-- **Task 4 rewritten** in `phase-0.md`; spec, design-intent, README and phase-1 brief
-  updated to match. `comfyui.service` sits at `~/.config/systemd/user/comfyui.service`,
-  inert until enabled — execution (daemon-reload, enable, the 5 checks) still to run.
-- **Open (next):** OOM/VRAM coordination between systemd's ComfyUI and swap's LLMs —
-  swap cannot see ComfyUI's allocations and may over-commit the 16 GiB card. Deliberately
-  a separate discussion on top of this layout; nothing in phase 0 pre-decides it.
+- **Decision (2026-12-06, user, correcting an earlier systemd proposal):** ComfyUI never
+  becomes a swap model and gets **no supervisor**. It is not a request-routed model
+  server, and "keep it alive" means alive-for-the-session: the agent session starts /
+  stops / restarts it via comfy-mcp's `launch_comfyui` / `stop_comfyui` /
+  `restart_comfyui`; the user starts it by hand (`~/.local/bin/comfyui`) for full-page
+  UI work. No boot persistence, no crash-restart — dead-until-relaunched is accepted,
+  because the agent is the visibility in the headless case.
+- **Independently decisive:** comfy-cli/comfy-mcp cannot target a path-prefixed base URL
+  (`/` rejected in the host charset, `comfy_cli/host_port.py`; llama-swap#1137 confirms
+  upstream), so swap's `/comfyui/` endpoint is unusable from the agent's tools regardless.
+- **A systemd unit was proposed and abandoned same day:** it answered keep-alive-across-
+  boots, which nobody asked for. `~/.config/systemd/user/comfyui.service` was written but
+  never enabled — delete on approval.
+- **Task 4 rewritten** as a decision record (no machine work); spec, design-intent,
+  README and phase-1 brief updated to match.
+- **Perch's scope narrowed:** swap's panel. Whether a passive ComfyUI row exists at all
+  is a phase-1 question, not settled here.
+- **Open (next):** OOM/VRAM coordination between ComfyUI and swap's LLMs — unchanged by
+  who owns the lifecycle.
 
 

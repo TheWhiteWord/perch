@@ -127,46 +127,34 @@ Full detail: `TASKS/T3.5-llamacpp-upgrade.md`.
 
 ---
 
-## Task 4 — ComfyUI under systemd --user (not swap)
+## Task 4 — ComfyUI stays out of swap (decision only; no machine work)
 
-**Decision (2026-12-06):** ComfyUI does **not** become a swap model. swap's request-routed,
-TTL/eviction model fits model servers, not a long-lived app whose idle authoring sessions
-must survive LLM loads. Also decisive: comfy-cli and the comfy MCP server cannot target a
-base URL containing a path, so swap's `/comfyui/` endpoint is unusable from them anyway
-(`comfy_cli/host_port.py` rejects `/` in a host; llama-swap#1137 confirms upstream).
+**Decision (2026-12-06, user):** ComfyUI never becomes a swap model. It is not a
+request-routed model server, and its lifecycle owner is **whoever needs it at that
+moment**: the agent session starts / stops / restarts it via comfy-mcp's
+`launch_comfyui` / `stop_comfyui` / `restart_comfyui`; you start it yourself with
+`~/.local/bin/comfyui` when you want the full-page UI. No supervisor, no boot
+persistence, no keep-alive — a crash means dead until the next start, accepted.
+**The agent session is the supervisor; that is the point of the headless setup.**
 
-**Do:** create `~/.config/systemd/user/comfyui.service` running the existing
-`~/.local/bin/comfyui` shim (it already carries `--fast-disk` and env-stripping):
+Independently decisive: comfy-cli / comfy-mcp cannot target a base URL containing a
+path (`/` is rejected in the host charset, `comfy_cli/host_port.py`), so swap's
+`/comfyui/` endpoint would be unusable from the agent's tools regardless
+(llama-swap#1137 upstream).
 
-```ini
-[Unit]
-Description=ComfyUI (Easy-Install portable, loopback :8188)
+**Do:** nothing on the machine. No swap entry, no unit file, no perch code. The
+existing MCP lifecycle tools and the launcher are the whole story.
 
-[Service]
-ExecStart=/home/davide/.local/bin/comfyui --listen 127.0.0.1 --port 8188
-Restart=on-failure
-RestartSec=5
+**Check:** swap config has no ComfyUI entry; the trio and the launcher behave as today.
 
-[Install]
-WantedBy=default.target
-```
+**Perch's scope:** perch is swap's panel. Agent-driven headless work is visible through
+the agent (you talk, it reports); your own sessions have the full-page UI. Whether
+perch displays a passive ComfyUI row at all is a phase-1 research question.
 
-Then `systemctl --user daemon-reload && systemctl --user enable --now comfyui`
-(Linger=yes already set, so the unit survives logout).
+**Revert:** n/a — nothing was changed.
 
-**Check:**
-1. `curl -s http://127.0.0.1:8188/system_stats` returns JSON while active.
-2. `systemctl --user stop comfyui` → port freed, no orphan python process.
-3. `kill -9` the main pid → systemd restarts it within ~5 s (keep-alive proof).
-4. Logs readable via `journalctl --user -u comfyui`.
-5. Manual `~/.local/bin/comfyui` while the unit is active fails on the :8188 port clash —
-   the unit is now the way ComfyUI starts.
-
-**Revert:** `systemctl --user disable --now comfyui && rm ~/.config/systemd/user/comfyui.service
-&& systemctl --user daemon-reload`.
-
-**Open (next discussion, on top of this layout):** VRAM coordination / OOM between
-ComfyUI and the LLMs. Nothing here pre-decides it.
+**Open (next discussion):** VRAM / OOM coordination between ComfyUI and swap's LLMs —
+unchanged by who owns the lifecycle.
 
 ---
 
@@ -210,7 +198,7 @@ describe every model server on the machine (LLM, TTS, ASR). ComfyUI is intention
 outside this accounting — it is a systemd unit, not a swap model.
 
 **Check:** kill swap → all inference dies with it. Start swap → nothing loads until
-requested. `comfyui.service` is unaffected by both.
+requested. A running ComfyUI (agent-started or manual) is unaffected by both.
 
 **This is the gate for phase 1.**
 
