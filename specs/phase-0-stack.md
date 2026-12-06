@@ -1,20 +1,23 @@
 # Phase 0 — make llama-swap the whole inference plane
 
-**Goal:** every inference process on this machine — LLM, TTS, ASR, ComfyUI — is started,
-stopped and accounted for by llama-swap. Nothing runs outside it.
+**Goal:** every model server on this machine — LLM, TTS, ASR — is started, stopped and
+accounted for by llama-swap. ComfyUI is not a model server and does not go under swap:
+it is a long-lived application supervised by systemd --user (`comfyui.service`,
+loopback :8188), started and stopped with `systemctl --user`, never swapped or evicted.
 
 **Why first:** perch is a panel over a state that does not exist yet. Settle the plane, then
 panel it.
 
 **Not in scope:** perch code, and any coordination logic. Phase 0 ends with swap serving
-everything and a documented config. How ComfyUI behaves is **whatever swap does natively** —
-we do not design around it.
+every model server and ComfyUI supervised by systemd. VRAM coordination between ComfyUI
+and the LLMs (the OOM problem) is deliberately the next discussion, on top of this layout.
 
 ## Acceptance
 
 1. `llama-swap` v279+ running, `GET /running` lists every model below.
 2. Chat, TTS and ASR all work through swap at the same quality as today.
-3. ComfyUI is a swap model entry and appears in `/running` when running.
+3. ComfyUI runs as the systemd --user unit `comfyui`: `systemctl --user start/stop` work,
+   `journalctl --user -u comfyui` carries its logs, `:8188` responds while active.
 4. `GET /api/performance` returns per-device series.
 
 ## What D12 removes (no task needed — it deletes itself)
@@ -43,7 +46,7 @@ it. The LLM-side work is only what Task 3 puts into swap's config.
 - audio.cpp is installed at `/mnt/AI/AI_Runtimes/audio.cpp/audiocpp_server`, with the bella
   voice reference in `voice-library/`. No server config exists yet — Task 2 writes it.
 - Hermes currently reaches inference through a custom provider named `Toolbox` at `:8000`,
-  with TTS via a command wrapper from the same plugin. Both go in Task 4.
+  with TTS via a command wrapper from the same plugin. Both go in Task 5.
 
 ## Model inventory to place under swap
 
@@ -56,7 +59,6 @@ it. The LLM-side work is only what Task 3 puts into swap's config.
 | Pocket TTS | audio.cpp | **CPU** | per `docs/audio.cpp/models/pocket_tts.md` |
 | Qwen3 ASR | audio.cpp | **CPU** | per `docs/audio.cpp/models/qwen3_asr.md` |
 | Qwen3 TTS Base | audio.cpp | **GPU** BF16 | per `docs/audio.cpp/models/qwen3_tts.md` |
-| ComfyUI | ComfyUI 0.34.2 | GPU, lazy | `/media/theww/AI/ComfyUI-Easy-Install` |
 
 Per-model details — family names, voice selection, request options — are **not listed here on
 purpose**. They are read from each model's doc at setup time, because the three families
@@ -64,6 +66,9 @@ disagree and a summary would get it wrong.
 
 Pocket and ASR stay CPU — that is their value. They add zero VRAM pressure and can coexist
 with the LLM.
+
+ComfyUI is not in the table and never goes under swap: it is a long-lived app supervised
+by systemd --user (Task 4).
 
 ## Constraints carried over
 

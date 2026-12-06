@@ -2,9 +2,10 @@
 
 A top-bar panel for seeing and controlling local AI inference.
 
-Every model and inference process on this machine is owned by **llama-swap**. perch reads
-llama-swap's APIs and shows you the state; it starts and stops things from one place. It is
-not an inference server, not a workflow engine, and not a tool provider for the agent.
+Two owners, one panel: **llama-swap** owns every model server (LLM, TTS, ASR);
+**systemd --user** owns ComfyUI as a long-lived unit (`comfyui.service`, loopback :8188).
+perch reads both APIs and shows you the state; it starts and stops things from one place.
+It is not an inference server, not a workflow engine, and not a tool provider for the agent.
 
 - **[docs/design-intent.md](docs/design-intent.md)** — what this is, what it refuses to be
 - **[specs/phase-0-stack.md](specs/phase-0-stack.md)** — the inference plane, before any app code

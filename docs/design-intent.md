@@ -23,7 +23,7 @@ The stack already has owners for every job except visibility:
 | Job | Owner | Settled |
 |---|---|---|
 | Load / unload / VRAM accounting / routing | llama-swap | yes |
-| Spawn and stop ComfyUI, gate its VRAM | llama-swap (`/comfyui` + `cmd`/`cmdStop`) | yes, needs v279 |
+| Keep ComfyUI running; start / stop it | systemd --user (`comfyui.service`) | yes |
 | TTS / ASR | audio.cpp, launched by swap | yes |
 | **See it all, start and stop it, in one place** | **nobody** | **this project** |
 

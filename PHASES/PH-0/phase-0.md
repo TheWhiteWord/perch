@@ -127,19 +127,46 @@ Full detail: `TASKS/T3.5-llamacpp-upgrade.md`.
 
 ---
 
-## Task 4 — Add ComfyUI as a swap model
+## Task 4 — ComfyUI under systemd --user (not swap)
 
-**Do:** `comfyui_auto` entry using swap's documented ComfyUI support: `cmd` launching
-`/media/theww/AI/ComfyUI-Easy-Install/python_embeded/bin/python -s ComfyUI/main.py --listen
-127.0.0.1 --port ${PORT} --cpu-vae`, plus `cmdStop` and `checkEndpoint: /`.
+**Decision (2026-12-06):** ComfyUI does **not** become a swap model. swap's request-routed,
+TTL/eviction model fits model servers, not a long-lived app whose idle authoring sessions
+must survive LLM loads. Also decisive: comfy-cli and the comfy MCP server cannot target a
+base URL containing a path, so swap's `/comfyui/` endpoint is unusable from them anyway
+(`comfy_cli/host_port.py` rejects `/` in a host; llama-swap#1137 confirms upstream).
 
-Everything else — grouping, TTL, eviction — is **whatever swap's example config says**.
-Copy it, do not tune it. If swap does not evict ComfyUI on its own, that is fine.
+**Do:** create `~/.config/systemd/user/comfyui.service` running the existing
+`~/.local/bin/comfyui` shim (it already carries `--fast-disk` and env-stripping):
 
-**Check:** the process starts when swap decides to start it, `GET /running` lists
-`comfyui_auto` while it is up, and it stops when swap stops it. No orphan process.
+```ini
+[Unit]
+Description=ComfyUI (Easy-Install portable, loopback :8188)
 
-**Revert:** remove the entry.
+[Service]
+ExecStart=/home/davide/.local/bin/comfyui --listen 127.0.0.1 --port 8188
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+```
+
+Then `systemctl --user daemon-reload && systemctl --user enable --now comfyui`
+(Linger=yes already set, so the unit survives logout).
+
+**Check:**
+1. `curl -s http://127.0.0.1:8188/system_stats` returns JSON while active.
+2. `systemctl --user stop comfyui` → port freed, no orphan python process.
+3. `kill -9` the main pid → systemd restarts it within ~5 s (keep-alive proof).
+4. Logs readable via `journalctl --user -u comfyui`.
+5. Manual `~/.local/bin/comfyui` while the unit is active fails on the :8188 port clash —
+   the unit is now the way ComfyUI starts.
+
+**Revert:** `systemctl --user disable --now comfyui && rm ~/.config/systemd/user/comfyui.service
+&& systemctl --user daemon-reload`.
+
+**Open (next discussion, on top of this layout):** VRAM coordination / OOM between
+ComfyUI and the LLMs. Nothing here pre-decides it.
 
 ---
 
@@ -179,9 +206,11 @@ inference.
 ## Task 6 — Confirm the whole plane from one place
 
 **Do:** with only swap running, verify `/running`, `/api/performance` and `/v1/models`
-describe every process on the machine.
+describe every model server on the machine (LLM, TTS, ASR). ComfyUI is intentionally
+outside this accounting — it is a systemd unit, not a swap model.
 
-**Check:** kill swap → everything dies with it. Start swap → nothing loads until requested.
+**Check:** kill swap → all inference dies with it. Start swap → nothing loads until
+requested. `comfyui.service` is unaffected by both.
 
 **This is the gate for phase 1.**
 

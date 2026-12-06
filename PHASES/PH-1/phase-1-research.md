@@ -50,13 +50,16 @@ Candidates to verify (not a complete list):
 
 ## B. ComfyUI — visibility only
 
-perch does **not** control ComfyUI. Start, stop, unload and coordination are llama-swap's
-business, however swap chooses to handle them. The only question here is **what perch can
-display**.
+ComfyUI is supervised by systemd --user (`comfyui.service`), not swap: lifecycle is
+`systemctl --user start/stop/is-active comfyui`, logs are `journalctl --user -u comfyui`.
+Swap⇄ComfyUI VRAM coordination is the open OOM discussion — not here. The questions here:
+**what perch can display**, and the two already-public control actions (start / stop).
 
-| Area | Endpoint | Question |
+| Area | Source | Question |
 |---|---|---|
-| Stats | `GET /system_stats` | `vram_free` vs `torch_vram_free` — which honestly says "a checkpoint is loaded"? |
+| Lifecycle | `systemctl --user is-active / show comfyui` | ActiveState + substate enough for a row? What do crash/restart cycles look like? |
+| Logs | `journalctl --user -u comfyui -n N` | Cheap enough for a "why did it die" view? |
+| Stats | `GET /system_stats` (direct `:8188`) | `vram_free` vs `torch_vram_free` — which honestly says "a checkpoint is loaded"? |
 | Queue | `GET /queue` | `queue_running`, `queue_pending` shape |
 | Jobs | `GET /api/jobs`, `/api/jobs/{id}` | Is there a current-job row worth showing? |
 | Inventory | `GET /models`, `/object_info` | Would a panel ever show these, or is it noise? |
@@ -66,11 +69,13 @@ display**.
 
 1. Can ComfyUI report **which checkpoint** it currently holds? If not, the panel can only
    show memory, not names — that changes what the UI can promise.
-2. Is ComfyUI reachable at all when swap owns it (port, path through `/comfyui`)?
+2. What does `systemctl --user show comfyui` expose cheaply (ActiveState, substate,
+   ExecMainPID, NRestarts) — enough for a row without journal polling?
 3. Cost of polling `/system_stats` and `/queue` while a panel is open.
 
-Explicitly **out of scope**: starting ComfyUI without a model, keeping it alive, evicting it,
-`POST /free`, allocation contracts. If swap provides a behaviour, we take it as-is.
+Explicitly **out of scope**: `POST /free`, allocation contracts, and the swap⇄ComfyUI OOM
+coordination — that is its own upcoming discussion. Keeping ComfyUI alive is systemd's
+job and solved; `systemctl --user start/stop` are the only control actions here.
 
 ## C. Stack and integration
 

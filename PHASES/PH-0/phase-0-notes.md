@@ -207,3 +207,31 @@ Critical findings, deviations and issues by task. Append under the affected task
 - **Versioned-install pattern established for future models (Qwen 4):** build in a
   per-release worktree, switch by config path, keep the previous build as revert
   until the new one passes its checks.
+
+---
+
+## Task 4 — ComfyUI under systemd --user (not swap)
+
+- **Decision (2026-12-06, user):** ComfyUI never becomes a swap model. Re-derivation from
+  scratch (assuming swap's `/comfyui/` feature did not exist) showed ComfyUI is a long-lived
+  app, not a request-routed model: keep-alive across logout, crash restart, logs and
+  start/stop are exactly systemd --user's native job, and idle authoring sessions survive
+  LLM loads by construction instead of by TTL/group tuning.
+- **Second, independent blocker:** comfy-cli (and therefore the comfy MCP server) cannot
+  target a base URL containing a path — `/` is in the rejected host charset
+  (`comfy_cli/host_port.py` `_UNSAFE_HOST_CHARS`), and `COMFYUI_URL` explicitly refuses
+  reverse-proxy paths. Swap's `/comfyui/` endpoint is unusable from the agent's tools
+  regardless (llama-swap#1137 confirms upstream; filed comfy-cli#904 there).
+- **Layout:** swap keeps owning LLM/TTS/ASR unchanged; `comfyui.service` (written, not yet
+  enabled) runs the existing `~/.local/bin/comfyui` shim on fixed loopback :8188; the
+  agent's comfy-mcp targets `:8188` directly (its default — no `COMFYUI_URL` needed);
+  perch reads swap's APIs plus `:8188/system_stats`,`/queue` and drives lifecycle via
+  `systemctl --user`. Two independent adapters in perch, no shared abstraction.
+- **Task 4 rewritten** in `phase-0.md`; spec, design-intent, README and phase-1 brief
+  updated to match. `comfyui.service` sits at `~/.config/systemd/user/comfyui.service`,
+  inert until enabled — execution (daemon-reload, enable, the 5 checks) still to run.
+- **Open (next):** OOM/VRAM coordination between systemd's ComfyUI and swap's LLMs —
+  swap cannot see ComfyUI's allocations and may over-commit the 16 GiB card. Deliberately
+  a separate discussion on top of this layout; nothing in phase 0 pre-decides it.
+
+
