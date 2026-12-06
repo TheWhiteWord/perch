@@ -227,12 +227,15 @@ Critical findings, deviations and issues by task. Append under the affected task
   never enabled — delete on approval.
 - **Task 4 rewritten** as a decision record (no machine work); spec, design-intent,
   README and phase-1 brief updated to match.
-- **Perch scope settled (same day, user):** swap's panel + ComfyUI start / stop /
-  restart buttons — direct subprocess to the venv comfy-cli (same recorded-pid handle
-  the agent's trio reaches through MCP; `stop --port 8188` covers manual launcher
-  sessions too — the installed CLI ships `--port`). Explicitly rejected: perch as MCP
-  client (agent-shaped value, two extra hops for three calls), perch as supervisor
-  (buttons only, keeps nothing alive). Display details are phase-1 research.
+- **Perch scope settled (same day, user; mechanism amended after a live check):** swap's
+  panel + ComfyUI start / stop / restart buttons. Start spawns the user's own launcher —
+  the `comfyui` command, i.e. `~/.local/bin/comfyui` on PATH — detached; stop is the
+  venv comfy-cli's `comfy stop --port 8188` (identity-proofs and stops whatever holds
+  :8188, covering perch-, agent- and manually-started sessions alike). Record-keeping
+  correction: the launcher is a PATH shim, **not** a systemd setup — no comfy unit
+  exists besides the abandoned proposal leftover. Explicitly rejected: perch as MCP
+  client (agent-shaped value, two extra hops), perch as supervisor (buttons only,
+  keeps nothing alive). Display details are phase-1 research.
 - **Open (next):** OOM/VRAM coordination between ComfyUI and swap's LLMs — unchanged by
   who owns the lifecycle.
 

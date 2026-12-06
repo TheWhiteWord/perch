@@ -55,15 +55,19 @@ the agent session (comfy-mcp's launch/stop/restart trio), the user (launcher +
 full-page UI), or perch (decision 2026-12-06: the panel gets start / stop / restart).
 The swap⇄ComfyUI OOM question is its own discussion.
 
-**Mechanism (decided):** perch drives lifecycle by direct subprocess to the venv
-comfy-cli (`/home/davide/.local/share/comfy-mcp/bin/comfy`, `VIRTUAL_ENV` set to the
-embedded python) — the same binary and recorded-pid handle the agent's trio reaches
-through MCP. Not an MCP client (its value is agent-shaped; a panel is a program), not
-systemd (nothing to keep alive — buttons only, no supervision).
+**Mechanism (decided, amended same day):** start spawns the existing `comfyui`
+launcher (`~/.local/bin/comfyui`, on PATH — the user's own command) detached, output
+captured to a log. Stop is the venv comfy-cli's `comfy stop --port 8188`
+(`/home/davide/.local/share/comfy-mcp/bin/comfy`, `VIRTUAL_ENV` set to the embedded
+python) — comfy-cli's stop-port path identity-proofs and stops whatever holds :8188,
+so one stop covers perch-started, agent-trio-started, and manual `comfyui` sessions
+alike. Restart = stop + start; state = `:8188/system_stats` / port check. Not an MCP
+client (its value is agent-shaped; a panel is a program), not systemd (nothing to
+keep alive — buttons only, no supervision).
 
 | Area | Source | Question |
 |---|---|---|
-| Lifecycle start | venv `comfy launch --background` + `--fast-disk` | Exact extra-args syntax; parity with the launcher shim (`--fast-disk` is a RAM requirement, not cosmetic); launch time |
+| Lifecycle start | spawn `~/.local/bin/comfyui` detached | Detach correctness (survives perch closing), log capture, startup time |
 | Lifecycle stop | venv `comfy stop --port 8188` | Stops both comfy-cli-tracked AND manual-launcher sessions? Exit codes when the port is quiet? |
 | State | `GET /system_stats` (direct `:8188`) | Enough for a running/not light on the lifecycle row? |
 | Stats | `GET /system_stats` | `vram_free` vs `torch_vram_free` — which honestly says "a checkpoint is loaded"? |
