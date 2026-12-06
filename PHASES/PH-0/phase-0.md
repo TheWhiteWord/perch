@@ -152,7 +152,9 @@ existing MCP lifecycle tools and the launcher are the whole story.
 agent's trio, perch's buttons and the manual `comfyui` command all drive the same
 process at `:8188`, and the web UI is always available there while it runs (no
 headless/UI modes; "open UI" is a link, not a launch). Start spawns
-`~/.local/bin/comfyui` detached; stop is the venv comfy-cli's `comfy stop --port 8188`,
+`~/.local/bin/comfyui` detached, then opens `http://127.0.0.1:8188` in the browser
+once the port answers — the window appears by itself when perch starts it. Stop is the
+venv comfy-cli's `comfy stop --port 8188`,
 which reaches any holder of :8188. No supervision: buttons only, perch keeps nothing
 alive. What the row displays is phase-1 research.
 
