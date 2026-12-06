@@ -53,7 +53,8 @@ Candidates to verify (not a complete list):
 ComfyUI stays out of swap with no supervisor: lifecycle belongs to whoever needs it —
 the agent session (comfy-mcp's launch/stop/restart trio), the user (launcher +
 full-page UI), or perch (decision 2026-12-06: the panel gets start / stop / restart).
-The swap⇄ComfyUI OOM question is its own discussion.
+The swap⇄ComfyUI OOM question is decided: a guard in the generation scripts
+(unload swap models before, `/free` after — see phase-0 notes, Task 4).
 
 **One server, no modes (live-verified 2026-12-06):** there is no "headless" vs
 "web UI" ComfyUI — `main.py` always serves the frontend on the same `:8188` as the
@@ -79,6 +80,9 @@ keep alive — buttons only, no supervision).
 | Lifecycle start | spawn `~/.local/bin/comfyui` detached | Detach correctness (survives perch closing), log capture, startup time |
 | UI-on-start | poll `:8188` → `run_comfyui_desktop.sh --remote 127.0.0.1:8188` | Reliable "ready" signal (port vs `/system_stats` 200); window is a view only — close ≠ server stop (remote mode verified: pywebview window, no server lifecycle) |
 | Lifecycle stop | venv `comfy stop --port 8188` | Stops both comfy-cli-tracked AND manual-launcher sessions? Exit codes when the port is quiet? |
+| OOM guard, pre | script (`_common.py`) → swap `GET /running` + per-id unload, poll ≤30 s, fail-open | Does unload block? In-flight requests? Persistent group (embedding) refused or spared? Exit when idle? |
+| OOM guard, post | script `finally` → `POST /free {"unload_models": true, "free_memory": true}` | Async release timing (flags consumed at loop top — verify the drop lands) |
+| Manual free | perch button → `POST /free` | Same async semantics; what feedback does the button give? |
 | State | `GET /system_stats` (direct `:8188`) | Enough for a running/not light on the lifecycle row? |
 | Stats | `GET /system_stats` | `vram_free` vs `torch_vram_free` — which honestly says "a checkpoint is loaded"? |
 | Queue | `GET /queue` | `queue_running`, `queue_pending` shape |

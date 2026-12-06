@@ -236,7 +236,17 @@ Critical findings, deviations and issues by task. Append under the affected task
   exists besides the abandoned proposal leftover. Explicitly rejected: perch as MCP
   client (agent-shaped value, two extra hops), perch as supervisor (buttons only,
   keeps nothing alive). Display details are phase-1 research.
-- **Open (next):** OOM/VRAM coordination between ComfyUI and swap's LLMs — unchanged by
-  who owns the lifecycle.
+- **OOM coordination decided (2026-12-06, user):** the guard lives in the generation
+  scripts, not the agent and not perch. `run_workflow.py` / `run_batch.py`, guard once
+  in shared `_common.py`: before submitting, `GET swap :8080/running`; if models are
+  loaded, unload per id, poll ≤30 s, proceed regardless (fail-open). After — in a
+  `finally` — `POST :8188/free {"unload_models": true, "free_memory": true}`.
+  Local-host targets only; `--keep-llm` opts out. The swap **daemon** is never touched:
+  models reload on the next request (native request-triggered load), so a local
+  agent's brain pays one cold reload per render task and no agent cognition is added.
+  Perch additionally gets a manual `/free` button (same day, user). Known ceilings:
+  the comfy-mcp `run_workflow` tool bypasses the guard (DynamicVRAM slow-lane is the
+  fallback); a render overlapping in-flight generation may break that one stream —
+  recovers on retry. Implementation gated on phase-1 verifying the unload endpoint.
 
 
