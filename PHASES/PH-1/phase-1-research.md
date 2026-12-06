@@ -77,7 +77,7 @@ keep alive — buttons only, no supervision).
 | Area | Source | Question |
 |---|---|---|
 | Lifecycle start | spawn `~/.local/bin/comfyui` detached | Detach correctness (survives perch closing), log capture, startup time |
-| UI-on-start | poll `:8188` → `xdg-open http://127.0.0.1:8188` | Reliable "ready" signal (port vs `/system_stats` 200); opens tab not window — acceptable? |
+| UI-on-start | poll `:8188` → `run_comfyui_desktop.sh --remote 127.0.0.1:8188` | Reliable "ready" signal (port vs `/system_stats` 200); window is a view only — close ≠ server stop (remote mode verified: pywebview window, no server lifecycle) |
 | Lifecycle stop | venv `comfy stop --port 8188` | Stops both comfy-cli-tracked AND manual-launcher sessions? Exit codes when the port is quiet? |
 | State | `GET /system_stats` (direct `:8188`) | Enough for a running/not light on the lifecycle row? |
 | Stats | `GET /system_stats` | `vram_free` vs `torch_vram_free` — which honestly says "a checkpoint is loaded"? |
