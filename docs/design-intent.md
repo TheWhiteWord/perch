@@ -23,7 +23,7 @@ The stack already has owners for every job except visibility:
 | Job | Owner | Settled |
 |---|---|---|
 | Load / unload / VRAM accounting / routing | llama-swap | yes |
-| ComfyUI lifecycle | whoever needs it: agent session (comfy-mcp trio) or user (launcher) | yes |
+| ComfyUI lifecycle | whoever needs it: agent session (comfy-mcp trio), user launcher, or perch (subprocess to the same comfy-cli) | yes |
 | TTS / ASR | audio.cpp, launched by swap | yes |
 | **See it all, start and stop it, in one place** | **nobody** | **this project** |
 

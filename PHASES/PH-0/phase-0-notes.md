@@ -227,8 +227,12 @@ Critical findings, deviations and issues by task. Append under the affected task
   never enabled — delete on approval.
 - **Task 4 rewritten** as a decision record (no machine work); spec, design-intent,
   README and phase-1 brief updated to match.
-- **Perch's scope narrowed:** swap's panel. Whether a passive ComfyUI row exists at all
-  is a phase-1 question, not settled here.
+- **Perch scope settled (same day, user):** swap's panel + ComfyUI start / stop /
+  restart buttons — direct subprocess to the venv comfy-cli (same recorded-pid handle
+  the agent's trio reaches through MCP; `stop --port 8188` covers manual launcher
+  sessions too — the installed CLI ships `--port`). Explicitly rejected: perch as MCP
+  client (agent-shaped value, two extra hops for three calls), perch as supervisor
+  (buttons only, keeps nothing alive). Display details are phase-1 research.
 - **Open (next):** OOM/VRAM coordination between ComfyUI and swap's LLMs — unchanged by
   who owns the lifecycle.
 

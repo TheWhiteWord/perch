@@ -147,9 +147,12 @@ existing MCP lifecycle tools and the launcher are the whole story.
 
 **Check:** swap config has no ComfyUI entry; the trio and the launcher behave as today.
 
-**Perch's scope:** perch is swap's panel. Agent-driven headless work is visible through
-the agent (you talk, it reports); your own sessions have the full-page UI. Whether
-perch displays a passive ComfyUI row at all is a phase-1 research question.
+**Perch's scope:** swap's panel, plus ComfyUI start / stop / restart buttons (decision
+2026-12-06) — direct subprocess to the venv comfy-cli, the same recorded-pid handle the
+agent's trio uses; `stop --port 8188` also covers manual launcher sessions. No
+supervision: buttons only, perch keeps nothing alive. Headless agent work stays visible
+through the agent; your own sessions through the full-page UI. What the row displays is
+phase-1 research.
 
 **Revert:** n/a — nothing was changed.
 

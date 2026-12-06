@@ -48,16 +48,25 @@ Candidates to verify (not a complete list):
 4. Does `/api/performance` see VRAM consumed *inside* a child process, or only its own loads?
 5. Failure surface: when a model's `cmd` fails, is there any endpoint that says so?
 
-## B. ComfyUI — display questions only
+## B. ComfyUI — display + lifecycle buttons
 
 ComfyUI stays out of swap with no supervisor: lifecycle belongs to whoever needs it —
-the agent session (comfy-mcp's launch/stop/restart trio) or the user (launcher +
-full-page UI). perch does not manage it; the swap⇄ComfyUI OOM question is its own
-discussion. The only question here: **is anything ComfyUI-side worth displaying at all.**
+the agent session (comfy-mcp's launch/stop/restart trio), the user (launcher +
+full-page UI), or perch (decision 2026-12-06: the panel gets start / stop / restart).
+The swap⇄ComfyUI OOM question is its own discussion.
+
+**Mechanism (decided):** perch drives lifecycle by direct subprocess to the venv
+comfy-cli (`/home/davide/.local/share/comfy-mcp/bin/comfy`, `VIRTUAL_ENV` set to the
+embedded python) — the same binary and recorded-pid handle the agent's trio reaches
+through MCP. Not an MCP client (its value is agent-shaped; a panel is a program), not
+systemd (nothing to keep alive — buttons only, no supervision).
 
 | Area | Source | Question |
 |---|---|---|
-| Stats | `GET /system_stats` (direct `:8188`) | `vram_free` vs `torch_vram_free` — which honestly says "a checkpoint is loaded"? |
+| Lifecycle start | venv `comfy launch --background` + `--fast-disk` | Exact extra-args syntax; parity with the launcher shim (`--fast-disk` is a RAM requirement, not cosmetic); launch time |
+| Lifecycle stop | venv `comfy stop --port 8188` | Stops both comfy-cli-tracked AND manual-launcher sessions? Exit codes when the port is quiet? |
+| State | `GET /system_stats` (direct `:8188`) | Enough for a running/not light on the lifecycle row? |
+| Stats | `GET /system_stats` | `vram_free` vs `torch_vram_free` — which honestly says "a checkpoint is loaded"? |
 | Queue | `GET /queue` | `queue_running`, `queue_pending` shape |
 | Jobs | `GET /api/jobs`, `/api/jobs/{id}` | Is there a current-job row worth showing? |
 | Inventory | `GET /models`, `/object_info` | Would a panel ever show these, or is it noise? |
@@ -67,13 +76,15 @@ discussion. The only question here: **is anything ComfyUI-side worth displaying 
 
 1. Can ComfyUI report **which checkpoint** it currently holds? If not, the panel can only
    show memory, not names — that changes what the UI can promise.
-2. Should perch show ComfyUI at all — or is agent-report (headless case) + full-page
-   UI (manual case) already the whole visibility story?
+2. Does `comfy stop --port 8188` stop both a comfy-cli-launched and a manually-launched
+   ComfyUI, and what does it report when the port is quiet? (Plain `comfy stop` only
+   kills the CLI's own recorded pid and refuses otherwise — the panel needs the uniform
+   path; the installed CLI ships `--port`.)
 3. Cost of polling `/system_stats` and `/queue` while a panel is open.
 
-Explicitly **out of scope**: ComfyUI lifecycle (owned by the agent session and the
-user, not perch), `POST /free`, allocation contracts, and the swap⇄ComfyUI OOM
-coordination — that is its own upcoming discussion.
+Explicitly **out of scope**: keeping ComfyUI alive (buttons only — perch supervises
+nothing), `POST /free`, allocation contracts, and the swap⇄ComfyUI OOM coordination —
+that is its own upcoming discussion.
 
 ## C. Stack and integration
 

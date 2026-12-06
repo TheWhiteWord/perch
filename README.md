@@ -4,9 +4,10 @@ A top-bar panel for seeing and controlling local AI inference.
 
 **llama-swap** owns every model server (LLM, TTS, ASR). perch reads llama-swap's APIs
 and shows you the state; it starts and stops things from one place. ComfyUI is outside
-swap by design — driven by the agent session (comfy-mcp lifecycle tools) or by hand
-(launcher, full-page UI); whether perch displays it at all is a phase-1 question. perch
-is not an inference server, not a workflow engine, and not a tool provider for the agent.
+swap by design — driven by the agent session (comfy-mcp lifecycle tools), by hand
+(launcher, full-page UI), or from perch's own start / stop / restart buttons (direct
+subprocess to comfy-cli; phase 1 verifies). perch is not an inference server, not a
+workflow engine, and not a tool provider for the agent.
 
 - **[docs/design-intent.md](docs/design-intent.md)** — what this is, what it refuses to be
 - **[specs/phase-0-stack.md](specs/phase-0-stack.md)** — the inference plane, before any app code
