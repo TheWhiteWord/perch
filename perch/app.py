@@ -47,6 +47,11 @@ _US_POSITION = 1  # XSizeHints.flags: USPosition
 # width settles only after the first layout.
 _POSITION_RETRY_MS = 100
 _POSITION_ATTEMPTS = 15
+# A WM move may only start once the pointer has actually travelled:
+# drag-begin fires on every plain press, and begin_move grabs the
+# pointer — swallowing the release, killing every single click on the
+# panel (verified live). Below this travel a press stays a click.
+_DRAG_THRESHOLD_PX = 8
 
 _xlib = None
 
@@ -100,6 +105,11 @@ class PerchApp(Adw.Application):
         # popover-style shell: no titlebar (a floating close X instead),
         # the panel drawn as a translucent rounded card over the desktop
         window.set_decorated(False)
+        # never user-resizable — and the WM then refuses to tile it: a
+        # drag toward a screen edge half-tiles the window, and the panel
+        # stretched to fill it (verified live). The size still follows
+        # the content (banners, disclosures)
+        window.set_resizable(False)
 
         display = window.get_display()
         Gtk.IconTheme.get_for_display(display).add_search_path(str(_ICONS_DIR))
@@ -141,6 +151,7 @@ class PerchApp(Adw.Application):
         # realize hook re-claims the default top-right on every reopen.
         drag = Gtk.GestureDrag()
         drag.connect("drag-begin", self._on_drag_begin)
+        drag.connect("drag-update", self._on_drag_update)
         self._panel.add_controller(drag)
         self._window = window
         # --hidden (the autostart observer): only the tray ring comes
@@ -167,18 +178,34 @@ class PerchApp(Adw.Application):
                   geo.y + _TOP_BAR_H)
 
     def _on_drag_begin(self, gesture, start_x: float, start_y: float) -> None:
+        # record only — never begin_move here: drag-begin fires on every
+        # plain press, and the WM grab it starts would swallow the
+        # release (no button would ever click). The move starts on real
+        # travel, in drag-update.
+        self._drag_start = (start_x, start_y)
+        self._drag_button = gesture.get_current_button()
+        self._drag_moving = False
+
+    def _on_drag_update(self, gesture, offset_x: float, offset_y: float) -> None:
         window = self._window
-        if window is None:
+        if window is None or self._drag_moving:
             return
+        if abs(offset_x) < _DRAG_THRESHOLD_PX and abs(offset_y) < _DRAG_THRESHOLD_PX:
+            return  # still inside click territory
+        self._drag_moving = True
         # the user owns the position from here: stop the retry loop so
         # it does not yank the window back mid-drag
         self._position_attempts = _POSITION_ATTEMPTS + 1
-        coords = self._panel.translate_coordinates(window, start_x, start_y)
+        sx, sy = self._drag_start
+        coords = self._panel.translate_coordinates(
+            window, sx + offset_x, sy + offset_y)
         surface = window.get_surface()
         if coords is None or surface is None:
             return
+        # offset = the pointer's CURRENT position in window coords, so
+        # the grab starts with the window exactly where it is (no jump)
         surface.begin_move(
-            gesture.get_current_event_device(), gesture.get_current_button(),
+            gesture.get_current_event_device(), self._drag_button,
             coords[0], coords[1], gesture.get_current_event_time(),
         )
 
