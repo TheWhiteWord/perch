@@ -178,7 +178,8 @@ task, in `task/`, each with objective, steps, acceptance, revert).
    swap") and `SwapStop()` (daemon kill); ComfyUI's start already shows when
    stopped. perch's *boot path* is unchanged — it still starts as an
    observer and never auto-starts a server; these are user-initiated
-   buttons. Closes `docs/open/inference/swap-startup.md`.
+   buttons. The swap-startup open item is closed by this decision; its
+   outcome lives in `docs/inference-plane.md` → Startup.
 
 **Verification results:** the assumptions were checked live and hold —
 recorded in the Stage 1–3 task files (SSE replay shape, environment caveats).

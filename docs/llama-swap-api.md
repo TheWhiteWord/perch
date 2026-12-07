@@ -7,9 +7,9 @@ LLM/TTS). **Everything below was executed against a live instance on 2026-12-06*
 *documented*. Route inventory cross-checked against v279's own source (read live through
 `/api/mcp` → `code__read`, `internal/server/server.go`).
 
-Survey instance: started manually, stopped after — no persistent start exists
-(`docs/open/inference/swap-startup.md`). Failure-path probes ran on a scratch instance
-(`127.0.0.1:8181`, explicit
+Survey instance: started manually, stopped after — swap has no persistent
+start (`docs/inference-plane.md` → Startup). Failure-path probes ran on a
+scratch instance (`127.0.0.1:8181`, explicit
 `startPort: 5900`, two fake models), deleted after.
 
 ---
