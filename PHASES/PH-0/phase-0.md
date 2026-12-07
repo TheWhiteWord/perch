@@ -175,17 +175,17 @@ with the Hermes plugin.
 
 **Nothing about the new setup may be shaped by how the old one worked.** The plugin's
 `:8000` provider, its TTS command wrapper, its image settings — all of that dies with the
-server. Read Hermes's docs for the correct way to reach models and TTS, and wire it that way;
+server. Read Hermes's docs for the correct way to crate providers, reach models expose them in profiles and TTS, and wire it that way;
 the result may look nothing like what the plugin does today.
 
 1. **Stop and disable the Toolbox API server.**
 2. **Delete the `Toolbox` custom provider** (`base_url: :8000`, `api_key: sk-local`,
    `discover_models: false`, nine model keys). Do not repoint it — those settings encode the
-   old implementation. **Create a new provider** for swap, configured as Hermes's docs
+   old implementation. make sure is removed from all profiles. **Create a new provider** for swap, configured as Hermes's docs
    prescribe.
 3. **TTS:** `tts.provider: toolbox-pocket` and its command wrapper both go through `:8000`.
    Replace with a native Hermes TTS path or a thin command provider that talks to swap —
-   decide by testing which works, not by copying the wrapper.
+   decide by testing which works, not by copying the wrapper. Is favourable the solution  to allow to also select the voices from hermes own interafce.
 4. **The plugin stays installed but is inert** for anything that needed the API. Leave its
    `:8000` hardcodes broken rather than repointing them; they are reference. Note which tools
    no longer work.
@@ -196,7 +196,7 @@ inference.
 
 **Revert:** restart the Toolbox API and restore `config.yaml` from the snapshot.
 
-⚠ Snapshot `~/.hermes/config.yaml` before starting — this touches providers and TTS at once.
+⚠ Snapshot `~/.hermes/config.yaml` before starting — this touches providers and TTS at once. Save is the toolbox repo for later reference.
 
 ---
 

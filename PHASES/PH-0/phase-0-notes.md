@@ -249,4 +249,57 @@ Critical findings, deviations and issues by task. Append under the affected task
   fallback); a render overlapping in-flight generation may break that one stream —
   recovers on retry. Implementation gated on phase-1 verifying the unload endpoint.
 
+---
+
+## Task 5 — Stop the Toolbox API
+
+- **The Toolbox API is out of the inference path.** It was never auto-started (no
+  systemd/cron/autostart existed — verified); its only start path, the manual `toolbox`
+  shell command, is removed (`~/.local/bin/toolbox` shim deleted, bashrc alias removed).
+  Revert: `Toolbox_API/scripts/install_toolbox_command.sh`. The repo and the Hermes
+  plugin stay on disk as reference; plugin tools fail gracefully ("Toolbox API
+  unreachable") — **inert, by design**.
+- **New Hermes wiring (all 7 configs: default + creative/dev/graphic/researcher/
+  vault-manager/ww-scriptwriter):** `providers.llama-swap` (modern `providers:` dict,
+  `api: http://127.0.0.1:8080/v1`, chat_completions, `glm46v-vision` with
+  `supports_vision: true` per Task 3's client-driven-vision note); legacy
+  `custom_providers` emptied. TTS: new `swap-audio` plugin — both engines selectable in
+  `hermes tools`/desktop menu; `tts.provider: pocket_tts` (CPU default, voice alba).
+  STT: `stt.provider: qwen3_asr`.
+- **`swap-audio` plugin** (`~/.hermes/plugins/swap-audio/`, symlinked into all 6
+  profiles): PocketTTS + Qwen3TTS as TTSProviders (menu rows with live voice lists from
+  swap's `/v1/audio/voices` — no model start), Qwen3ASR as TranscriptionProvider.
+  Stdlib urllib only; `/health` liveness probe for `is_available()`.
+- ⚠ **STT menu ceiling:** this Hermes version has **no picker row surface for plugin
+  STT providers** (`_PLUGIN_ROW_BUILDERS` has no STT entry; plugin docs: "the picker
+  category for STT is not yet shipped"). `qwen3_asr` is fully **functional** via
+  `stt.provider` (verified through the real `transcribe_recording` dispatch) but will
+  not appear as a row in `hermes tools` → STT until upstream ships the category.
+  TTS plugin rows DO render (verified live: both swap engines listed as selectable).
+- ⚠ **audiocpp ignores `response_format`** — every value (`mp3`/`wav`/`pcm`/`opus`)
+  returns RIFF/WAVE 24 kHz mono (`audio/wav` content type). Consequence: the plugin
+  writes honest `.wav` output paths (Hermes's `.ogg` repair only sniffs `.ogg`).
+  **Affects any future consumer** of swap's `/v1/audio/speech`: name files `.wav`,
+  or rely on Hermes's ffmpeg conversion for voice bubbles.
+- ⚠ **audiocpp streaming is disabled as configured** (`stream_format: sse` → 400
+  "requires a model configured with mode=streaming"). Hermes voice mode therefore
+  synthesizes per-sentence whole-file (same behavior class as the old wrapper).
+  No phase-0 fix — the CPU models are fast enough that it wasn't missed.
+- ⚠ **Profiles don't see central plugins**: each profile scans only its own
+  `plugins/` dir — a central-dir plugin must be **symlinked into each profile**
+  (established pattern: `tts-toolbox-stream`, `toolbox` were symlinks). `hermes -p X
+  plugins enable <name>` errors "only be enabled or disabled" until the symlink exists.
+- **Toolbox plugin tools now inert** (require the dead :8000 API): `tts_synthesize`,
+  `tts_audiobook`, `toolbox_generate_image`, `toolbox_comfy_run`,
+  `toolbox_vision_describe`, the `toolbox` TTS streamer. ComfyUI work continues via
+  comfy-mcp (unchanged, Task 4).
+- **Chat TTS was already broken in 5 profiles before this task** — their
+  `toolbox-pocket` pointed at a dead symlink (`tts-toolbox-stream/toolbox_tts.py`).
+  Task 5's rewrite fixes them all; the dead plugin dir was left untouched (reference).
+- **Revert path:** `Toolbox_API/backup/configs-pre-task5/` (7 configs + bashrc + shim);
+  artifacts in `tests/inference/audio/tts/t5-plugin-*.wav`.
+- Machine state: llama-swap started manually for the checks and left running (Task 6
+  will stop/start it for the gate); GPU at baseline between checks.
+
+
 
