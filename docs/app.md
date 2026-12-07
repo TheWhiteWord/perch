@@ -20,34 +20,46 @@ env -u LD_LIBRARY_PATH /usr/bin/python3 -m perch
 `env -u LD_LIBRARY_PATH` matters only in agent-sandboxed shells, which bundle
 a `libstdc++` that breaks typelib loading; the user's session is unaffected.
 
-Install — session-level, manual on the machine; the entries live in
-`assets/` and deploy by copy:
+Install — user-level, one command from the repo root:
 
-- **launcher**: `assets/perch.desktop` → `~/.local/share/applications/`
-  (appears in the app grid; `Categories=Utility`, one main category —
-  the validator rejects two).
-- **session autostart**: `assets/perch-autostart.desktop` →
-  `~/.config/autostart/` — the same observer via XDG autostart, started
-  with `--hidden`: at login only the tray ring appears; the panel is
-  summoned by double-click. It never starts any server (nothing perch
-  runs at startup does).
-- **icon**: `perch/icons/perch-cpu-symbolic.svg` →
-  `~/.local/share/icons/hicolor/scalable/apps/` — the shell resolves
-  the grid icon from the icon theme, not from the app's runtime search
-  path; the installed file is a placeholder for the commissioned
-  full-color icon (`specs/icon-spec.md`), which replaces it by swapping
-  the file and the `Icon=` key.
+```
+make install
+```
 
-Both entries run `/bin/sh -c "cd /mnt/AI/Projects/perch && exec
-/usr/bin/python3 -m perch"` — the Exec is working-directory-independent
-because the session's autostart launcher does not honor the desktop
-spec's `Path=` key (the app-grid launcher does; the grid launch worked
-while the first autostart attempt died instantly with
-`No module named perch`). perch is not packaged; the module runs from
-the checkout.
-Whatever launches it — shell, grid, or session — perch is observer-only
-at startup: it opens its sockets, renders what it finds, and every
-lifecycle action stays button-initiated.
+It copies the `perch` package to `~/.local/lib/perch` (the installed
+copy is a snapshot — run `make install` again after a git pull to
+update it), writes a `perch` command wrapper to `~/.local/bin`
+(`PYTHONPATH`-based — no pip, no venv, no PEP 668 friction; the app
+runs on the system Python with the system PyGObject), deploys the
+launcher to `~/.local/share/applications` (`Categories=Utility`, one
+main category — the validator rejects two), the session observer to
+`~/.config/autostart` (started `--hidden`: at login only the tray
+ring appears, and it never starts any server — nothing perch runs at
+startup does), and the grid icon into
+`~/.local/share/icons/hicolor/scalable/apps/` (the shell resolves grid
+icons from the icon theme, not from the app's runtime search path; the
+installed file is a placeholder for the commissioned full-color icon,
+`specs/icon-spec.md`, which replaces it by swapping the file and the
+`Icon=` key). `make uninstall` removes every file.
+
+The desktop entries run the `perch` command — the working directory is
+irrelevant, which matters because the session's autostart launcher
+does not honor the desktop spec's `Path=` key (the app-grid launcher
+does; a repo-path Exec worked from the grid but died instantly at
+login with `No module named perch`, verified live).
+
+Prerequisites — Python ≥ 3.12 with GTK/libadwaita bindings, and a
+StatusNotifier host for the tray (Debian/Ubuntu line):
+
+```
+sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1.0 gnome-shell-extension-appindicator
+```
+
+(`gnome-shell-extension-appindicator` only on GNOME; other desktops
+ship their own SNI host.) Whatever launches it — command, grid, or
+session — perch is observer-only at startup: it opens its sockets,
+renders what it finds, and every lifecycle action stays
+button-initiated.
 
 The panel is a popover-shaped shell: an undecorated window whose background
 is transparent, with the panel drawn as a rounded translucent card

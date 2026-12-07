@@ -2,7 +2,7 @@
 Type=Application
 Name=perch
 Comment=Top-bar panel for local AI inference
-Exec=/bin/sh -c "cd /mnt/AI/Projects/perch && exec /usr/bin/python3 -m perch"
+Exec=perch
 Icon=perch-cpu-symbolic
 Terminal=false
 Categories=Utility;

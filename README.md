@@ -17,10 +17,11 @@ render-matrix cell and failure mode is user-confirmed (see
 /usr/bin/python3 -m perch
 ```
 
-or from the app grid — `assets/perch.desktop` (launcher) and
-`assets/perch-autostart.desktop` (session observer) deploy by copy
-(`docs/app.md` → Run). perch is observer-only at startup: whatever
-launches it, it never starts a server.
+or install it for any user with one command — `make install` gives the
+`perch` command, the app-grid launcher, the session autostart observer,
+and the grid icon; `make uninstall` removes it all. Prerequisites and
+details: `docs/app.md` → Run. perch is observer-only at startup:
+whatever launches it, it never starts a server.
 
 ## Read this first
 
