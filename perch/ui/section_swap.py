@@ -140,6 +140,7 @@ class SwapSection(Gtk.Box):
         set_icon(self._expand, "pan-up-symbolic" if reveal else "pan-down-symbolic")
 
     def _toggle_logs(self) -> None:
-        reveal = not self._logs_revealer.get_reveal_child()
-        self._logs_revealer.set_reveal_child(reveal)
-        set_icon(self._logs_toggle, "pan-up-symbolic" if reveal else "pan-down-symbolic")
+        # the terminal icon stays put — the reveal itself shows the state
+        self._logs_revealer.set_reveal_child(
+            not self._logs_revealer.get_reveal_child()
+        )
