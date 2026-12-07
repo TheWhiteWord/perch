@@ -29,6 +29,9 @@ class PerchApp(Adw.Application):
         window = Gtk.ApplicationWindow(application=self)
         window.set_title("perch")
         window.set_default_size(_WINDOW_WIDTH, -1)
+        # popover-style shell: no titlebar (a floating close X instead),
+        # the panel drawn as a translucent rounded card over the desktop
+        window.set_decorated(False)
 
         display = window.get_display()
         Gtk.IconTheme.get_for_display(display).add_search_path(str(_ICONS_DIR))
@@ -40,7 +43,22 @@ class PerchApp(Adw.Application):
         )
 
         self._panel = Panel(self._on_intent)
-        window.set_child(self._panel)
+        close = Gtk.Button()
+        close.add_css_class("panel-close")
+        close.add_css_class("flat")
+        close.set_has_frame(False)
+        close.set_tooltip_text("Close")
+        close.set_icon_name("window-close-symbolic")
+        close.set_halign(Gtk.Align.END)
+        close.set_valign(Gtk.Align.START)
+        close.set_margin_top(4)
+        close.set_margin_end(4)
+        close.connect("clicked", lambda *_: window.close())
+
+        overlay = Gtk.Overlay()
+        overlay.set_child(self._panel)
+        overlay.add_overlay(close)
+        window.set_child(overlay)
         window.present()
         self._provider.start(self._on_snapshot)
 

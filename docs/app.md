@@ -20,8 +20,11 @@ env -u LD_LIBRARY_PATH /usr/bin/python3 -m perch
 `env -u LD_LIBRARY_PATH` matters only in agent-sandboxed shells, which bundle
 a `libstdc++` that breaks typelib loading; the user's session is unaffected.
 
-The panel opens as a compact window. Until the tray lands, closing the
-window quits the app.
+The panel is a popover-shaped shell: an undecorated window whose background
+is transparent, with the panel drawn as a rounded translucent card
+(background at 85% — the desktop shows through slightly). The app name is
+not shown; a floating close X sits top-right inside the card. Until the
+tray lands, closing the window quits the app.
 
 The mock provider cycles the six render-matrix states every 4 s
 (`normal → preloading → down → paused → crash → render`). Forcing one:

@@ -9,6 +9,13 @@ and place them under the task(s) they affect.
   default: last window gone → run() returns). When the tray lands, switch
   to hide-on-close + `app.hold()` so the SNI item survives with the window
   hidden; Activate toggles window visibility.
+- The window shell (user-reviewed) is undecorated with a transparent
+  background: the panel draws itself as a translucent rounded card
+  (`ui/style.css` `.panel`; alpha 0.85). A floating close X (top-right,
+  `app.py` overlay) stays the window's only chrome — the tray's Activate
+  shows/hides this same window. Note: X-level `XGetImage` reads such ARGB
+  redirected windows as empty; judge rendering on the composited screen,
+  not via XGetImage.
 - The panel is plain window content (`Panel` widget in a 348px
   `Gtk.ApplicationWindow`) — reuse it as the Activate target; nothing in
   `ui/` assumes a popover mechanism.
