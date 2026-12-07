@@ -8,20 +8,30 @@ engine, and not a tool provider for the agent.
 
 ## Status
 
-Design research complete (the inference plane is settled and verified; both
-upstream APIs are surveyed live; the stack is chosen). No app code yet —
-implementation is the next phase.
+The app exists and is verified: the full panel, the tray ring, and both
+live backends (llama-swap, ComfyUI) run against the real machine — every
+render-matrix cell and failure mode is user-confirmed (see
+`docs/app.md` → Verified behavior). Run it from the repo root:
+
+```
+/usr/bin/python3 -m perch
+```
+
+or from the app grid — `assets/perch.desktop` (launcher) and
+`assets/perch-autostart.desktop` (session observer) deploy by copy
+(`docs/app.md` → Run). perch is observer-only at startup: whatever
+launches it, it never starts a server.
 
 ## Read this first
 
 | Doc | What it gives you |
 |---|---|
 | [`docs/design-intent.md`](docs/design-intent.md) | What perch is, what it refuses to be |
+| [`docs/app.md`](docs/app.md) | The app's documentation: architecture, contract, run/install, verified behavior |
 | [`specs/directives.md`](specs/directives.md) | Engineering rules — non-negotiable, governs all code |
 | [`research/capabilities.md`](research/capabilities.md) | The UI inventory: everything the panel can show and do |
 | [`specs/ui-specialist-task.md`](specs/ui-specialist-task.md) | The task file for the UI specialist — scope, contract, deliverables |
 | [`specs/ui-design.md`](specs/ui-design.md) | The decided UI design (approach B; interactive mockup alongside) |
-| [`task/integration-plan.md`](task/integration-plan.md) | The staged plan: build the UI, wire the backend — practices, tree, order |
 | [`docs/inference-plane.md`](docs/inference-plane.md) | The environment perch runs against (llama-swap, ComfyUI, Hermes) |
 | [`docs/open/`](docs/open/README.md) | Unresolved items, one file each, by category |
 

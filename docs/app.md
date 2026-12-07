@@ -20,6 +20,28 @@ env -u LD_LIBRARY_PATH /usr/bin/python3 -m perch
 `env -u LD_LIBRARY_PATH` matters only in agent-sandboxed shells, which bundle
 a `libstdc++` that breaks typelib loading; the user's session is unaffected.
 
+Install — session-level, manual on the machine; the entries live in
+`assets/` and deploy by copy:
+
+- **launcher**: `assets/perch.desktop` → `~/.local/share/applications/`
+  (appears in the app grid; `Categories=Utility`, one main category —
+  the validator rejects two).
+- **session autostart**: `assets/perch-autostart.desktop` →
+  `~/.config/autostart/` — the same observer via XDG autostart; it
+  never starts any server (nothing perch runs at startup does).
+- **icon**: `perch/icons/perch-cpu-symbolic.svg` →
+  `~/.local/share/icons/hicolor/scalable/apps/` — the shell resolves
+  the grid icon from the icon theme, not from the app's runtime search
+  path; the installed file is a placeholder for the commissioned
+  full-color icon (`specs/icon-spec.md`), which replaces it by swapping
+  the file and the `Icon=` key.
+
+Both entries run `/usr/bin/python3 -m perch` with `Path=` at the repo
+root (perch is not packaged; the module runs from the checkout).
+Whatever launches it — shell, grid, or session — perch is observer-only
+at startup: it opens its sockets, renders what it finds, and every
+lifecycle action stays button-initiated.
+
 The panel is a popover-shaped shell: an undecorated window whose background
 is transparent, with the panel drawn as a rounded translucent card
 (background at 85% — the desktop shows through slightly). The app name is

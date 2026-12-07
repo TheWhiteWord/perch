@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=perch
+Comment=Top-bar panel for local AI inference
+Exec=/usr/bin/python3 -m perch
+Path=/mnt/AI/Projects/perch
+Icon=perch-cpu-symbolic
+Terminal=false
+Categories=Utility;
+StartupWMClass=org.perch.Panel

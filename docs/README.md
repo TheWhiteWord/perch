@@ -6,6 +6,7 @@ lives in its own file under `open/`.
 | File | What it is |
 |---|---|
 | `design-intent.md` | What perch is, what it refuses to be, its success criteria |
+| `app.md` | The app's documentation: architecture, contract, run/install, verified behavior |
 | `inference-plane.md` | The machine's inference environment: llama-swap, CUDA, llama.cpp, audio.cpp, ComfyUI, Hermes, the retired Toolbox |
 | `llama-swap-api.md` | llama-swap v279 API — live-verified reference and transcripts |
 | `comfyui-api.md` | ComfyUI 0.34.2 API + lifecycle mechanism — live-verified |

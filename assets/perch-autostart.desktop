@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=perch
+Comment=perch session observer — it never starts any server
+Exec=/usr/bin/python3 -m perch
+Path=/mnt/AI/Projects/perch
+Icon=perch-cpu-symbolic
+Terminal=false
+StartupWMClass=org.perch.Panel
+X-GNOME-Autostart-enabled=true
