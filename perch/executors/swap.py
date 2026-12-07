@@ -16,6 +16,7 @@ import os
 import re
 import signal
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -84,11 +85,14 @@ def start_daemon(on_pending: Callable[[state.Pending | None], None]) -> None:
         return
     on_pending(state.Pending.STARTING)
     with open(f"{_SWAP_DIR}/{_SWAP_LOG}", "ab") as log:
-        subprocess.Popen(  # start_new_session = setsid: survives perch
+        proc = subprocess.Popen(  # start_new_session = setsid: survives perch
             [_SWAP_BIN, "-config", _SWAP_CONFIG],
             cwd=_SWAP_DIR, stdout=log, stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL, start_new_session=True,
         )
+    # reap when it dies: an unreaped setsid child stays a zombie under
+    # perch for the rest of perch's life (one per swap lifecycle)
+    threading.Thread(target=proc.wait, daemon=True).start()
     deadline = time.monotonic() + _HEALTH_WAIT_S
     while time.monotonic() < deadline:
         if _health_answers():

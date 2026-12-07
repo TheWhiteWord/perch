@@ -19,35 +19,67 @@ KIND_ICONS = {
 
 
 class ModelChips(Gtk.Box):
-    """Rebuilt from every snapshot — stateless, no panel-side memory."""
+    """Chips persist across snapshots and update in place — rebuilding
+    per snapshot replaced the widget under the pointer, flickering the
+    hover highlight and tooltip (verified live). A changed model set is
+    the only rebuild trigger."""
 
     def __init__(self, on_intent):
         super().__init__(spacing=6, homogeneous=True)
         self._on_intent = on_intent
+        self._chips: dict[str, Gtk.Button] = {}
+        self._kinds: dict[str, state.ModelKind] = {}
+        self._models: dict[str, state.ModelInfo] = {}
+        self._enabled = False
 
     def update(self, models: tuple[state.ModelInfo, ...], enabled: bool) -> None:
-        child = self.get_first_child()
-        while child is not None:
-            nxt = child.get_next_sibling()
-            self.remove(child)
-            child = nxt
+        self._enabled = enabled
+        if tuple(m.id for m in models) != tuple(self._chips):
+            child = self.get_first_child()
+            while child is not None:
+                nxt = child.get_next_sibling()
+                self.remove(child)
+                child = nxt
+            self._chips = {}
+            self._kinds = {}
+            for m in models:
+                btn = self._chip(m)
+                self._chips[m.id] = btn
+                self.append(btn)
         for m in models:
-            self.append(self._chip(m, enabled))
+            self._models[m.id] = m
+            self._update_chip(self._chips[m.id], m)
 
-    def _chip(self, model: state.ModelInfo, enabled: bool) -> Gtk.Button:
-        btn = icon_button(
-            KIND_ICONS[model.kind], f"{model.id} — {model.state.value}")
+    def _chip(self, model: state.ModelInfo) -> Gtk.Button:
+        btn = icon_button(KIND_ICONS[model.kind], model.id)
         btn.add_css_class("chip")
+        btn.connect("clicked", lambda *_: self._clicked(model.id))
+        return btn
+
+    def _update_chip(self, btn: Gtk.Button, model: state.ModelInfo) -> None:
+        tooltip = f"{model.id} — {model.state.value}"
+        if btn.get_tooltip_text() != tooltip:
+            btn.set_tooltip_text(tooltip)
         if model.state is state.ModelLoadState.LOADED:
             btn.add_css_class("loaded")
-        elif model.state is state.ModelLoadState.STARTING:
+        else:
+            btn.remove_css_class("loaded")
+        if model.state is state.ModelLoadState.STARTING:
             btn.add_css_class("starting")
-        set_icon(btn, KIND_ICONS[model.kind])
-        set_dimmed(btn, not enabled)
+        else:
+            btn.remove_css_class("starting")
+        if self._kinds.get(model.id) != model.kind:
+            set_icon(btn, KIND_ICONS[model.kind])
+            self._kinds[model.id] = model.kind
+        set_dimmed(btn, not self._enabled)
+
+    def _clicked(self, model_id: str) -> None:
+        m = self._models.get(model_id)
+        if m is None:
+            return
         intent = (
-            intents.Unload(model.id)
-            if model.state is state.ModelLoadState.LOADED
-            else intents.Preload(model.id)
+            intents.Unload(m.id)
+            if m.state is state.ModelLoadState.LOADED
+            else intents.Preload(m.id)
         )
-        btn.connect("clicked", lambda *_: self._on_intent(intent, enabled))
-        return btn
+        self._on_intent(intent, self._enabled)

@@ -36,6 +36,11 @@ _STYLE = Path(__file__).resolve().parent / "ui" / "style.css"
 # a plain XMoveWindow configure request on the client is honored.
 _TOP_BAR_H = 32  # this session's GNOME panel height (mutter places at y=32)
 _EDGE_MARGIN = 6
+# The move is re-issued for ~1.5 s: mutter places a newly mapped window
+# itself and can apply that placement after the first move (verified
+# live — the first open after a hide lost the race to it).
+_POSITION_RETRY_MS = 100
+_POSITION_ATTEMPTS = 15
 
 _xlib = None
 
@@ -106,7 +111,11 @@ class PerchApp(Adw.Application):
             on_activate=self._show_panel, on_secondary=self._show_panel
         )
         self._provider.start(self._on_snapshot)
-        GLib.idle_add(self._position_top_right)
+        self._schedule_top_right()
+
+    def _schedule_top_right(self) -> None:
+        self._position_attempts = 0
+        GLib.timeout_add(_POSITION_RETRY_MS, self._position_top_right)
 
     def _position_top_right(self) -> bool:
         window = self._window
@@ -115,13 +124,16 @@ class PerchApp(Adw.Application):
         surface = window.get_surface()
         if not isinstance(surface, GdkX11.X11Surface):
             return GLib.SOURCE_REMOVE  # Wayland: the compositor positions
+        self._position_attempts += 1
+        if self._position_attempts > _POSITION_ATTEMPTS:
+            return GLib.SOURCE_REMOVE
         monitor = window.get_display().get_primary_monitor()
         geo = monitor.get_geometry()
         width = window.get_width() or _WINDOW_WIDTH
         xid = surface.get_xid()
         x = geo.x + geo.width - width - _EDGE_MARGIN
         _x11_move(xid, x, geo.y + _TOP_BAR_H)
-        return GLib.SOURCE_REMOVE
+        return GLib.SOURCE_CONTINUE
 
     def _on_close_request(self, _window) -> bool:
         _window.hide()
@@ -134,7 +146,7 @@ class PerchApp(Adw.Application):
     def _show_panel(self) -> None:
         if self._window is not None:
             self._window.present()
-            GLib.idle_add(self._position_top_right)
+            self._schedule_top_right()
 
     def _on_snapshot(self, snap) -> None:
         if self._panel is not None:

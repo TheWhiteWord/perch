@@ -28,9 +28,12 @@ height follows the panel's content — banners and expanders grow it, and
 `app.py` sizes it back down when content needs less, in step with the
 expander animations (GTK4 windows keep the size the WM confirmed: growing
 is automatic, shrinking is not). The shell opens under the top bar at the
-right edge of the primary monitor, next to the tray icon that summons it
-(placed via an XMoveWindow configure request — GNOME's WM ignores the
-spec positioning message; on Wayland the compositor decides). Closing
+right edge of the primary monitor, next to the tray icon that summons it.
+Placement is an XMoveWindow configure request re-issued on a ~100 ms retry
+loop for ~1.5 s after every present: the WM applies its own placement to
+a newly mapped window and can apply it after the first move, so a
+one-shot move loses the race (GNOME's WM also ignores the spec
+positioning message; on Wayland the compositor decides). Closing
 the panel hides it — the app keeps running from the tray.
 
 ## Tray
@@ -40,7 +43,11 @@ The top bar hosts a `StatusNotifierItem` (`perch/tray.py`, hand-rolled on
 red = swap unreachable, amber = paused or crashed-empty, neutral
 otherwise; dimmed when the reading is stale. The tooltip carries one
 honest line (state words + the reading). Re-rendered on snapshot updates
-only; identical snapshots are skipped, and it runs no timer of its own.
+only, and coarsely quantized: the arc at 1% steps, the reading at 0.5 GiB
+steps — GPU readings jitter below that continuously, and every change
+re-emits `NewIcon`/`NewToolTip`, which the host answers by reloading the
+pixmap (visible as hover/tooltip flicker). Identical signatures are
+skipped, and it runs no timer of its own.
 
 - **Double-click → `Activate` → presents the panel** (GNOME's host
   leaves single left-click dead without a D-Bus menu; decided: no menu
@@ -130,10 +137,10 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 | `ui/panel.py` | Popover composition: header, banners, both sections |
 | `ui/card_room.py` | VRAM ring gauge + usage bar (grey; yellow for active work or >85%; stale dim) |
 | `ui/lights.py` | Indicator light + busy pulse, queue-depth dots |
-| `ui/banners.py` | unreachable / paused / crash banners (with logs link) |
+| `ui/banners.py` | unreachable / paused / crash banners (with logs link) — single-line, ellipsized at the panel width (a long error never grows the window); full text on hover |
 | `ui/section_swap.py` | Swap section: light, power toggle, pause/resume, unload-all, open UI, Models expander (chips + version line) |
 | `ui/section_comfy.py` | ComfyUI section: light, queue dots, power toggle, restart, cancel, free, open UI, More expander (last-job + version), in-section notices (live-but-broken, failed start) |
-| `ui/chips.py` | Model chip grid, per-kind symbolic icons |
+| `ui/chips.py` | Model chip grid, per-kind symbolic icons; chips persist across snapshots and update in place (rebuilt only when the model set changes — per-snapshot rebuilds reset hover state) |
 | `ui/buttons.py` | Shared flat icon-button helper (sizing, dim-not-disable) |
 | `icons/` | Hand-drawn symbolic SVGs with no Adwaita equivalent (cpu chip, chat bubble, embed hierarchy), added to the icon-theme search path at startup |
 | `ui/style.css` | The few visual bits libadwaita does not provide (lights, pulse, banners, chips, dimming) |
@@ -229,7 +236,7 @@ before dispatch.
 
 | Intent | Mechanism |
 |---|---|
-| `SwapStart()` | detached spawn (`start_new_session`, appended to the directory's conventional `llama-swap.log`) of `llama-swap -config config.yaml` in `/mnt/AI/AI_Runtimes/llama-swap`; a pending "starting…" window covers the silence until `GET /health` answers (≤30 s). A `/health` answer at click time skips the spawn — swap came back on its own |
+| `SwapStart()` | detached spawn (`start_new_session`, appended to the directory's conventional `llama-swap.log`) of `llama-swap -config config.yaml` in `/mnt/AI/AI_Runtimes/llama-swap`; the spawned child is reaped by a daemon thread when it dies (an unreaped setsid child stays a zombie under perch); a pending "starting…" window covers the silence until `GET /health` answers (≤30 s). A `/health` answer at click time skips the spawn — swap came back on its own |
 | `SwapStop()` | the `:8080` listener's pid resolved via `ss -ltnp`, cmdline verified `llama-swap` before SIGTERM — no other instance (the `bella` swap on `:8000`) can ever be matched; verification failure refuses the kill |
 | `Preload(id)` | `GET /props?model=<id>` — the child's 404 body is ignored: the load happens anyway (verified live) |
 | `Unload(id)` | `POST /api/models/unload/{id}` |
@@ -260,3 +267,44 @@ flows through the hub into `last_error` and clears when the running
 state next flips. The pending start window, the stop note and the
 failed-start log are the panel-own pieces, and they live provider-side,
 flowing through the snapshots like everything else.
+
+## Verified behavior
+
+Every render-matrix cell, verified live on the real machine against
+both services (swap on `:8080`, ComfyUI on `:8188`):
+
+- **Idle / loaded / preloading** — chips render per model state; a slow
+  load shows the amber starting pulse for its whole duration, Unload and
+  UnloadAll clear it.
+- **Swap down** — stopped from the panel: red unreachable banner, power
+  toggle flips to Start, every other swap control dimmed, ComfyUI
+  unaffected, tray ring red. Starting back from the panel covers the
+  silence with the "starting…" window and returns rows + version.
+- **Paused** — amber "inference stopped" banner + Resume; an external
+  request answers 503 ("all inference is paused"); tray ring amber;
+  Resume clears it.
+- **Model crashed** — a real request-time start failure (≥500 activity
+  row) renders the amber crash line with the logs link while nothing is
+  loaded; it never renders "all good". The line is one ellipsized line
+  with the full text on hover.
+- **Stale card** — with every model unloaded and ComfyUI down, the
+  monitor's frozen samples keep the last reading, dimmed stale.
+- **Render running** — queue dots at depth 2, busy light pulse, swap
+  section unaffected; Cancel mid-job ends the current job (terminal
+  status `cancelled`), the queued one takes over, and the completed
+  render shows in the last-job line.
+- **ComfyUI stopped / start window** — refused connection renders plain
+  stopped with Start enabled; the panel-initiated start shows "starting…"
+  (~9–12 s) then running.
+- **Live but broken** — a non-ComfyUI holder on `:8188` answering 500
+  renders the in-section amber line; killing the holder returns plain
+  stopped.
+- **Failed start** — the dev-only mock cell `comfy-start-failed` renders
+  the in-section notice with its "start log" link; the link opens the
+  captured log.
+- **Service death mid-connection** — swap SIGTERMed externally mid-SSE
+  and ComfyUI SIGKILLed externally mid-poll: perch stays responsive,
+  renders the honest state (unreachable / plain stopped), and recovers
+  via the panel without restarting perch. Spawned children are reaped —
+  no zombies under perch.
+

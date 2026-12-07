@@ -130,10 +130,9 @@ and place them under the task(s) they affect.
   perch until reaped — comfy-cli's stop verification then reports
   `stop_failed` for a stop that worked (live: port closed, GPU
   released, envelope a lie). Fix in place for comfy: a daemon
-  `Popen.wait()` reaper thread in `executors/comfy.py`. **T04's
-  `SwapStart` has the same unreaped pattern** — functionally harmless
-  (nothing verifies swap's pid death) but it leaks one zombie per swap
-  lifecycle; T07 should apply the same two-line reaper or accept it.
+  `Popen.wait()` reaper thread in `executors/comfy.py`. **T07 applied
+  the same reaper to `SwapStart`** — verified live: an externally
+  killed, perch-spawned swap daemon leaves no zombie.
 - **Cancel (live, was source-only)**: `POST /api/jobs/{id}/cancel` →
   `200 {"cancelled": true}`; the job's terminal status is `cancelled`
   (a third status value — `in_progress`/`completed` were the only ones
@@ -220,6 +219,49 @@ and place them under the task(s) they affect.
 
 ## T07 / T08 — integration pass, packaging
 
+- **T07 done (live, 2026-12-07, user click-through).** Full matrix
+  verified against both services; four small fixes landed in-task:
+  - **Panel placement is a retry loop, not one move** (~100 ms × ~1.5 s
+    after every present): on re-present after a hide GTK4 creates a
+    fresh X window and mutter applies its own placement (wrong monitor,
+    cascade) which can land *after* a one-shot XMoveWindow — the first
+    open after a hide reliably lost the race. Relevant to T08's
+    in-session tray/panel check.
+  - **Tray re-emission quantized** (arc 1% steps, tooltip 0.5 GiB
+    steps): GPU readings jitter below that constantly and every
+    signature change re-emits NewIcon/NewToolTip — the host reloads the
+    pixmap and the tray hover/tooltip flickered even when idle.
+  - **Model chips update in place** (rebuild only when the model set
+    changes): per-snapshot rebuilds replaced the widget under the
+    pointer — hover highlight and name tooltip flickered. Pattern for
+    any future UI list: never rebuild per-snapshot where hover matters.
+  - **Banners ellipsize at panel width** (full text on hover): a long
+    last_error grew the window past the screen.
+- **Crashed-cell technique (for any future failure-mode work)**: the
+  activity error surface is *request-scoped* — SIGKILLing a model child
+  mid-load produces no activity row and no crash line (the chip honestly
+  returns to idle). A real start failure needs a request: a scratch
+  config entry (broken model path) + SIGHUP hot reload + one request →
+  500 "upstream command exited prematurely" → crash line. **The scratch
+  entry must be in a group** — models outside every group are unroutable
+  (404 "no router for requested model"). Revert config + SIGHUP after;
+  the crash line lingers until a newer activity error or a daemon
+  restart (activity is in-memory — the swap restart clears it).
+- **Not covered, with cause**: network-path unbind needs root (no
+    passwordless sudo on this box) — equivalent blindness is covered by
+    the external kills and both-down states; Wayland placement is
+    guarded in code but unchecked (this session is X11); tray degrade
+    stays code-parity-verified (user chose to skip killing the session
+    watcher).
+- **Panel-initiated comfy stops verified clean**: comfy-cli verifies a
+  perch-spawned (setsid) ComfyUI process fine — the stop-note surface
+  (port_not_listening/unverified_process) did not trigger live and
+  renders through the same amber line as the live-but-broken case
+  (which was eyeballed with a fake 500 holder on :8188).
+- The user stopped ComfyUI twice mid-pass (no app deaths — panel
+  start/stop round-trips all clean); "closing the panel changes
+  nothing" held throughout — perch survived every service kill without
+  a restart.
 - **Design change (user decision, 2026-12-07)**: the logs disclosures
   are removed from both sections — their only always-present unique
   content was the version, and their "logs" link duplicated the

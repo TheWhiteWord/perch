@@ -165,7 +165,12 @@ class TrayItem:
             color = _NEUTRAL
         card = snap.card
         frac = min(card.used_gib / card.total_gib, 1.0) if card.total_gib else 0.0
-        signature = (color, card.stale, round(frac, 3), tooltip_words(snap))
+        # Coarse quantization is load-bearing: GPU readings jitter at
+        # well below 0.1 GiB continuously, and every signature change
+        # re-emits NewIcon/NewToolTip — the shell reloads the pixmap
+        # and its hover state flickers (verified live). 1% of arc and
+        # 0.5 GiB steps re-render only on real changes.
+        signature = (color, card.stale, round(frac, 2), tooltip_words(snap))
         if signature == self._icon_signature:
             return
         self._icon_signature = signature
@@ -268,7 +273,7 @@ def tooltip_words(snap: state.Snapshot) -> str:
         words.append("render running")
     if snap.comfy.pending is state.Pending.STARTING:
         words.append("ComfyUI starting")
-    reading = f"{card.used_gib:.1f} of {card.total_gib:.0f} GiB"
+    reading = f"{round(card.used_gib * 2) / 2:.1f} of {card.total_gib:.0f} GiB"
     if card.stale:
         reading += " (stale reading)"
     return " — ".join(words + [reading])

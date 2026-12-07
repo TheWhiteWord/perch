@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from gi.repository import Gtk
+from gi.repository import Gtk, Pango
 
 
 def banner(kind: str, icon_name: str, text: str, on_logs=None,
@@ -17,7 +17,15 @@ def banner(kind: str, icon_name: str, text: str, on_logs=None,
     icon = Gtk.Image.new_from_icon_name(icon_name)
     icon.set_valign(Gtk.Align.CENTER)
     box.append(icon)
-    box.append(Gtk.Label(label=text))
+    # one line, ellipsized at the panel width — a long error message
+    # otherwise grows the window past the screen (verified live); the
+    # full text rides the tooltip, the logs link carries the detail
+    label = Gtk.Label(label=text)
+    label.set_ellipsize(Pango.EllipsizeMode.END)
+    label.set_xalign(0.0)
+    label.set_hexpand(True)
+    label.set_tooltip_text(text)
+    box.append(label)
     if on_logs is not None:
         spacer = Gtk.Box(hexpand=True)
         box.append(spacer)
