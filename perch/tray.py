@@ -3,9 +3,12 @@
 Hand-rolled on `Gio` (no SNI library exists for this stack). The verified
 surface is in `docs/stack-and-deps.md` → Top bar and
 `tests/desktop/test-tray-icon-render.py`; the hostile details it records
-are load-bearing here: the host drops items without a `Menu` property
-(exposed as the /NO_DBUSMENU sentinel), and single left-click is dead
-while no menu is attached — double-click is the decided activation.
+are load-bearing here: the host drops items without a `Menu` property,
+and single left-click is dead there by the host's rule — double-click is
+the activation. The `Menu` property points at a minimal hand-rolled
+`com.canonical.dbusmenu` server (one item: Quit) — right-click opens it;
+quitting stops perch only, never anything perch spawned (setsid children
+outlive it).
 
 The ring is the same gauge the panel header shows, re-rendered per
 snapshot (arc = VRAM used of the card; danger = swap unreachable,
@@ -25,6 +28,7 @@ from perch import state
 
 BUS_ITEM = "org.kde.StatusNotifierItem-perch"
 OBJ_PATH = "/StatusNotifierItem"
+MENU_PATH = "/MenuBar"
 WATCHER = "org.kde.StatusNotifierWatcher"
 
 _ICON_SIZES = (16, 24, 32, 48, 64)
@@ -75,6 +79,70 @@ _NODE_XML = """
 </node>
 """
 
+# The right-click menu: a minimal hand-rolled `com.canonical.dbusmenu`
+# server with a single static item — Quit. The core client surface the
+# hosts exercise (GetLayout, Event, AboutToShow, GetGroupProperties,
+# GetProperty) is implemented; the layout never changes, so no update
+# signal is ever needed. The signatures match the installed host's
+# interface XML byte-for-byte — GDBus validates calls against the
+# SERVER's registration, so a timestamp declared `x` where the host
+# sends `u` rejects the click before any handler runs (verified live).
+_MENU_XML = """
+<node>
+  <interface name="com.canonical.dbusmenu">
+    <method name="GetLayout">
+      <arg type="i" direction="in" name="parentId"/>
+      <arg type="i" direction="in" name="recursionDepth"/>
+      <arg type="as" direction="in" name="propertyNames"/>
+      <arg type="u" direction="out" name="revision"/>
+      <arg type="(ia{sv}av)" direction="out" name="layout"/>
+    </method>
+    <method name="GetGroupProperties">
+      <arg type="ai" direction="in" name="ids"/>
+      <arg type="as" direction="in" name="propertyNames"/>
+      <arg type="a(ia{sv})" direction="out" name="properties"/>
+    </method>
+    <method name="GetProperty">
+      <arg type="i" direction="in" name="id"/>
+      <arg type="s" direction="in" name="name"/>
+      <arg type="v" direction="out" name="value"/>
+    </method>
+    <method name="Event">
+      <arg type="i" direction="in" name="id"/>
+      <arg type="s" direction="in" name="eventId"/>
+      <arg type="v" direction="in" name="data"/>
+      <arg type="u" direction="in" name="timestamp"/>
+    </method>
+    <method name="AboutToShow">
+      <arg type="i" direction="in" name="id"/>
+      <arg type="b" direction="out" name="needUpdate"/>
+    </method>
+    <property name="Version" type="u" access="read"/>
+    <property name="TextDirection" type="s" access="read"/>
+    <property name="Status" type="s" access="read"/>
+    <property name="IconThemePath" type="s" access="read"/>
+    <signal name="LayoutUpdated">
+      <arg type="u" name="revision"/>
+      <arg type="i" name="parent"/>
+    </signal>
+  </interface>
+</node>
+"""
+
+_MENU_QUIT_ID = 1
+_MENU_ITEM_PROPS = {
+    "type": GLib.Variant("s", "standard"),
+    "label": GLib.Variant("s", "Quit perch"),
+    "enabled": GLib.Variant("b", True),
+    "visible": GLib.Variant("b", True),
+}
+_MENU_OBJ_PROPS = {
+    "Version": GLib.Variant("u", 3),
+    "TextDirection": GLib.Variant("s", "ltr"),
+    "Status": GLib.Variant("s", "normal"),
+    "IconThemePath": GLib.Variant("s", ""),
+}
+
 
 def ring_pixmap_args(size: int, frac: float, color, dim: bool):
     """One ARGB32 pixmap of the ring at `size` — SNI a(iiay) inner tuple.
@@ -118,9 +186,10 @@ def ring_pixmap_args(size: int, frac: float, color, dim: bool):
 class TrayItem:
     """Owns the bus name, serves the SNI interface, renders the ring."""
 
-    def __init__(self, on_activate, on_secondary):
+    def __init__(self, on_activate, on_secondary, on_quit):
         self._on_activate = on_activate
         self._on_secondary = on_secondary
+        self._on_quit = on_quit
         self._conn = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         self._props = {
             "Category": GLib.Variant("s", "SystemServices"),
@@ -132,7 +201,7 @@ class TrayItem:
             "IconPixmap": GLib.Variant("a(iiay)", []),
             "AttentionIconPixmap": GLib.Variant("a(iiay)", []),
             "IconThemePath": GLib.Variant("s", ""),
-            "Menu": GLib.Variant("o", "/NO_DBUSMENU"),
+            "Menu": GLib.Variant("o", MENU_PATH),
             "WindowId": GLib.Variant("i", 0),
             "ItemIsMenu": GLib.Variant("b", False),
             "ToolTip": GLib.Variant("(sa(iiay)ss)", ("", [], "perch", "")),
@@ -145,6 +214,10 @@ class TrayItem:
         interface = Gio.DBusNodeInfo.new_for_xml(_NODE_XML).interfaces[0]
         self._reg_id = self._conn.register_object(
             OBJ_PATH, interface, self._handle_call, None, None
+        )
+        menu_iface = Gio.DBusNodeInfo.new_for_xml(_MENU_XML).interfaces[0]
+        self._menu_reg_id = self._conn.register_object(
+            MENU_PATH, menu_iface, self._handle_menu_call, None, None
         )
         self._sub_id = self._conn.signal_subscribe(
             None, "org.freedesktop.DBus", "NameOwnerChanged",
@@ -190,6 +263,9 @@ class TrayItem:
         if self._reg_id:
             self._conn.unregister_object(self._reg_id)
             self._reg_id = 0
+        if self._menu_reg_id:
+            self._conn.unregister_object(self._menu_reg_id)
+            self._menu_reg_id = 0
         if self._sub_id:
             self._conn.signal_unsubscribe(self._sub_id)
             self._sub_id = 0
@@ -218,6 +294,62 @@ class TrayItem:
             invocation.return_value(None)
         elif method == "Scroll":
             invocation.return_value(None)
+        else:
+            invocation.return_dbus_error(
+                "org.freedesktop.DBus.Error.UnknownMethod", method
+            )
+
+    def _handle_menu_call(self, conn, sender, path, iface, method,
+                          params, invocation):
+        if iface == "org.freedesktop.DBus.Properties":
+            if method == "Get":
+                key = params.unpack()[1]
+                if key in _MENU_OBJ_PROPS:
+                    invocation.return_value(
+                        GLib.Variant("(v)", (_MENU_OBJ_PROPS[key],)))
+                else:
+                    invocation.return_dbus_error(
+                        "org.freedesktop.DBus.Error.InvalidArgs",
+                        f"No such property {key}",
+                    )
+            else:  # GetAll
+                invocation.return_value(
+                    GLib.Variant("(a{sv})", (_MENU_OBJ_PROPS,)))
+            return
+        if method == "GetLayout":
+            parent = params.unpack()[0]
+            if parent != 0:
+                # only the root has children; an unknown parent gets
+                # itself back with none
+                invocation.return_value(GLib.Variant(
+                    "(u(ia{sv}av))", (1, (parent, {}, []))))
+                return
+            quit_item = GLib.Variant(
+                "(ia{sv}av)", (_MENU_QUIT_ID, dict(_MENU_ITEM_PROPS), []))
+            invocation.return_value(GLib.Variant(
+                "(u(ia{sv}av))", (1, (0, {}, [quit_item]))))
+        elif method == "GetGroupProperties":
+            ids = params.unpack()[0]
+            rows = ([(_MENU_QUIT_ID, dict(_MENU_ITEM_PROPS))]
+                    if _MENU_QUIT_ID in ids else [])
+            invocation.return_value(GLib.Variant("(a(ia{sv}))", (rows,)))
+        elif method == "GetProperty":
+            item_id, name = params.unpack()
+            if item_id == _MENU_QUIT_ID and name in _MENU_ITEM_PROPS:
+                invocation.return_value(GLib.Variant(
+                    "(v)", (_MENU_ITEM_PROPS[name],)))
+            else:
+                invocation.return_dbus_error(
+                    "org.freedesktop.DBus.Error.InvalidArgs",
+                    f"No such property {name}",
+                )
+        elif method == "Event":
+            item_id, event_id = params.unpack()[:2]
+            if item_id == _MENU_QUIT_ID and event_id == "clicked":
+                self._on_quit()
+            invocation.return_value(None)
+        elif method == "AboutToShow":
+            invocation.return_value(GLib.Variant("(b)", (False,)))
         else:
             invocation.return_dbus_error(
                 "org.freedesktop.DBus.Error.UnknownMethod", method

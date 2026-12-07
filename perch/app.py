@@ -113,7 +113,8 @@ class PerchApp(Adw.Application):
             window.present()
         self.hold()
         self._tray = TrayItem(
-            on_activate=self._show_panel, on_secondary=self._show_panel
+            on_activate=self._show_panel, on_secondary=self._show_panel,
+            on_quit=self._quit,
         )
         self._provider.start(self._on_snapshot)
         self._schedule_top_right()
@@ -152,6 +153,28 @@ class PerchApp(Adw.Application):
         if self._window is not None:
             self._window.present()
             self._schedule_top_right()
+
+    def _quit(self) -> None:
+        # defer: this runs inside the D-Bus Event handler — the
+        # invocation must reply before the teardown yanks the
+        # connection objects it lives on (a synchronous quit here
+        # blocked the reply, verified live)
+        GLib.idle_add(self._quit_now)
+
+    def _quit_now(self) -> bool:
+        # tray-menu Quit (and nothing else) stops perch itself; spawned
+        # services are setsid — they keep running. Provider threads are
+        # daemons and die with the process: calling provider.stop() on
+        # the live main loop closes the SSE response while its reader
+        # thread is blocked in it — a BufferedReader deadlock
+        # (verified live). Same for unregistering the tray objects
+        # inside the dispatch window (GDBus deadlock, verified live),
+        # and for a do_shutdown chain-up override (hang, verified
+        # live): quit() + process exit release everything.
+        if self._window is not None:
+            self._window.hide()
+        self.quit()
+        return GLib.SOURCE_REMOVE
 
     def _on_snapshot(self, snap) -> None:
         if self._panel is not None:

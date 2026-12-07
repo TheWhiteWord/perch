@@ -63,7 +63,8 @@ loop for ~1.5 s after every present: the WM applies its own placement to
 a newly mapped window and can apply it after the first move, so a
 one-shot move loses the race (GNOME's WM also ignores the spec
 positioning message; on Wayland the compositor decides). Closing
-the panel hides it — the app keeps running from the tray.
+the panel hides it — the app keeps running from the tray; the tray's
+right-click menu quits it (perch only — services keep running).
 
 ## Tray
 
@@ -79,14 +80,26 @@ pixmap (visible as hover/tooltip flicker). Identical signatures are
 skipped, and it runs no timer of its own.
 
 - **Double-click → `Activate` → presents the panel** (GNOME's host
-  leaves single left-click dead without a D-Bus menu; decided: no menu
-  server). Middle-click (`SecondaryActivate`) also presents.
-- The `Menu` property is exposed as `/NO_DBUSMENU` — the host drops
-  items without it (`docs/stack-and-deps.md` → Top bar).
+  leaves single left-click dead). Middle-click (`SecondaryActivate`)
+  also presents.
+- **Right-click → the quit menu**: a minimal hand-rolled
+  `com.canonical.dbusmenu` server (`tray.py`) with a single
+  "Quit perch" item. The method signatures match the installed host's
+  interface XML byte-for-byte — GDBus validates calls against the
+  server's registration, so a `timestamp` declared `x` where the host
+  sends `u` rejects the click before any handler runs (verified live).
+  Quit stops perch only: spawned services (setsid) keep running.
+- The `Menu` property points at that menu — the host drops items
+  without it (`docs/stack-and-deps.md` → Top bar).
 - No watcher on the bus → logged once, the panel still works;
   registration retries when the watcher appears.
-- The app outlives its window (hide-on-close + `hold()`); SIGTERM is the
-  stop path.
+- The app outlives its window (hide-on-close + `hold()`); the quit
+  menu and SIGTERM are the stop paths. Quit tears down nothing but
+  perch itself — provider threads are daemons, the D-Bus registrations
+  die with the connection, and the process exits in ~1 s (unregistering
+  the tray objects or stopping providers inside the quit path
+  deadlocks GDBus and the SSE reader respectively — verified live;
+  quit() and process exit release everything).
 
 The app runs against the live services by default: the provider hub
 (`perch/provider_hub.py`) feeds the swap section from llama-swap on
@@ -171,7 +184,7 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 | `app.py` | Application lifecycle, provider→UI wiring, intent dispatch to executors |
 | `executors/swap.py` | Swap intents → swap API calls + daemon lifecycle |
 | `executors/comfy.py` | ComfyUI intents → spawn / comfy-cli stop / cancel / free |
-| `tray.py` | SNI tray item: ring icon, registration, Activate handling |
+| `tray.py` | SNI tray item: ring icon, registration, Activate handling; the right-click quit menu (minimal hand-rolled dbusmenu) |
 | `ui/panel.py` | Popover composition: header, banners, both sections |
 | `ui/card_room.py` | VRAM ring gauge + usage bar (grey; yellow for active work or >85%; stale dim) |
 | `ui/lights.py` | Indicator light + busy pulse, queue-depth dots |
@@ -345,6 +358,9 @@ both services (swap on `:8080`, ComfyUI on `:8188`):
 - **Failed start** — the dev-only mock cell `comfy-start-failed` renders
   the in-section notice with its "start log" link; the link opens the
   captured log.
+- **Quit** — the tray's right-click menu ("Quit perch") exits the app
+  in ~1 s; a service running at quit time keeps running (verified:
+  swap up across the quit). The launcher restarts it from the grid.
 - **Service death mid-connection** — swap SIGTERMed externally mid-SSE
   and ComfyUI SIGKILLed externally mid-poll: perch stays responsive,
   renders the honest state (unreachable / plain stopped), and recovers

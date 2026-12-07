@@ -121,8 +121,12 @@ the design — no surface asks for it.
 - Deeper detail layers (activity table, log view) are deliberately not
   designed yet — the layering leaves room; design them when needed, not in
   Phase B.
-- Activation is **double-click on GNOME** (decided: no D-Bus menu server —
-  single-click is dead there by the host's rule). The item must still expose a
-  `Menu` property (GNOME's host drops items without it), served as a minimal
-  empty menu. On COSMIC the same adapter may get direct single-click
-  activation (pending the session check, `docs/open/desktop/tray-cosmic.md`).
+- Activation is **double-click on GNOME** (single-click is dead there by
+  the host's rule). The item exposes a `Menu` property pointing at a
+  minimal hand-rolled `com.canonical.dbusmenu` server with one item —
+  "Quit perch" on right-click (user decision 2026-12-07, superseding the
+  earlier no-menu-server decision: a quit surface is needed now that the
+  launcher can restart the app; the menu exists only for Quit — double
+  -click stays the panel activation). On COSMIC the same adapter may get
+  direct single-click activation (pending the session check,
+  `docs/open/desktop/tray-cosmic.md`).
