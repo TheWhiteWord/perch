@@ -157,24 +157,43 @@ Output requirements (all must hold, or the patch comes back):
 
 ## Visual preferences and requirements
 
-*(To be filled in by the user before or during Phase A — the specialist should
-ask for these once, then design around them. Left deliberately blank.)*
+*(Filled by the user — design around these. They are preferences, not pixel
+specs; you keep design freedom inside them.)*
 
-- **Overall feel:** [to fill — e.g. minimal/information-dense vs spacious;
-  playful vs utilitarian]
-- **Dark/light:** [to fill — libadwaita follows system style by default]
-- **Window model:** [to fill — e.g. single fixed window, popover-from-tray,
-  both; resizable?]
-- **Density and default size:** [to fill — target window dimensions, row
-  height, how much fits at a glance]
-- **Color language:** [to fill — any accent/semantic color expectations;
-  otherwise libadwaita defaults]
-- **Motion:** [to fill — animations welcome, or as static as possible]
-- **Icons/illustration:** [to fill — symbolic icons only? any brand icon
-  direction for the tray?]
-- **Accessibility:** [to fill — minimum contrast, keyboard navigation, screen
-  reader expectations]
-- **Anything explicitly disliked:** [to fill — pet peeves, patterns to avoid]
+- **Overall feel:** visual and intuitive over textual and information-dense.
+  Prefer pictures, indicators, and layout over written explanation wherever a
+  visual clue can carry the meaning. Where utility genuinely requires more
+  information, let judgement juggle utility over style — but the default is
+  clean and visual, not dense.
+- **Layered by design:** the app is layered by depth, and *expanding is a
+  decision*. The tray icon itself is the primary layer of intuitive visual
+  understanding — it should express state at a glance. Clicking it opens a more
+  detailed view that is still visually intuitive and clean. Further depth
+  (full state, history, activity, logs) is reachable from there, each level
+  staying clean rather than packing everything at the top.
+- **Window model:** this is a toolbar extension, not a windowed app. Never a
+  big window, never a full page. The panel opened from the tray is compact and
+  popover-scale; a deeper detail view may take modestly more space, but the
+  essence of a toolbar extension must be preserved throughout. *(Mechanism —
+  popover, small attached window, expanding rows — is the specialist's call.)*
+- **Visual indicators over text:** where a state can be a light or an
+  indicator, make it one — e.g. a green light for "running" rather than the
+  written word. Text supports the visual; it does not replace it.
+- **Density:** low at every layer. Higher layers = visual clues and summary;
+  density is added only when the user chooses to look further.
+- **Dark/light:** follow the system style (libadwaita default).
+- **Color language:** the specialist's freedom, within "simple and elegant,
+  not too colorful". Semantic use (e.g. state lights) is welcome; decoration is
+  not.
+- **Motion:** allowed to keep the experience smooth — transitions, state
+  changes — but no complex animation work.
+- **Icons / branding:** not a big deal (personal app). Clean, elegant,
+  pleasing to the eye; prefer symbolic representation over default stock
+  icons.
+- **Accessibility:** bare minimum only — whatever libadwaita gives for free;
+  nothing extra unless trivial.
+- **Explicitly disliked:** text-heavy layouts, dense tables of information,
+  big/full-page windows, replacing visual clues with words.
 
 ## What happens after handoff (so you know where your work ends)
 
