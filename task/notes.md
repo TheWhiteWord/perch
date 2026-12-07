@@ -37,6 +37,10 @@ and place them under the task(s) they affect.
 - `provider.Provider` is **push-based**: `start(on_snapshot)` /
   `stop()`; the callback must fire on the GTK main thread — background
   threads marshal via `GLib.idle_add` (plan → Practices, threading).
+- `ComfySnapshot` has a `version` field (added with the comfy logs
+  disclosure): T05 fills it from `/system_stats` → `comfyui_version`
+  (None when stopped). The comfy logs-link emits the existing
+  `OpenComfyUi()` — no new intent.
 - `CardReading.read_at` is `time.monotonic()` seconds — the freshest-of-two
   pick compares readings by it. The hub (not the UI) merges.
 - Swap rendering rules the UI applies (from the design, in
