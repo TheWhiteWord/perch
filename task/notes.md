@@ -75,6 +75,12 @@ and place them under the task(s) they affect.
 
 ## T07 / T08 — integration pass, packaging
 
+- **Commissioned icon set**: `specs/icon-spec.md` inventories every icon
+  with new `perch-*-symbolic` keys. When the UI specialist delivers,
+  plug-in = files into `perch/icons/` + one commit rewiring the lookup
+  constants (stock same-name overrides do NOT work — the theme wins,
+  verified). T08's `.desktop` also needs the full-color app icon from
+  that spec (hicolor install).
 - **No quit surface exists in the design**: closing the panel hides to
   tray; SIGTERM is the only stop path. If a user-facing quit is wanted,
   it is a design addition to decide before the T07 pass (see the T02
