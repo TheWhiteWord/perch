@@ -169,11 +169,12 @@ and child 404 pass-throughs (a successful preload 404s in the child's
 body — the load still happens).
 
 Model kinds: the swap config's per-model `metadata.kind` is the
-authoritative signal (any `metadata` keys pass through to
-`/v1/models` `meta.llamaswap` verbatim; apply a config change with
-SIGHUP — hot reload). Models without one are classified by their
-metadata: `capabilities` → TTS/ASR, `vision: true` → VISION, no
-metadata at all → EMBEDDING, else CHAT.
+authoritative signal — every configured model carries one (any
+`metadata` keys pass through to `/v1/models` `meta.llamaswap`
+verbatim; apply a config change with SIGHUP — hot reload). Models
+without one are classified by their metadata: `capabilities` →
+TTS/ASR, `vision: true` → VISION, no metadata at all → EMBEDDING,
+else CHAT.
 
 **`ComfySnapshot`**: `running` → light + power toggle; `version` →
 logs-footer text; `job_id` → cancel button (visible only while a job
