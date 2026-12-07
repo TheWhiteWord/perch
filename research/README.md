@@ -43,7 +43,7 @@ second table may not be used as a design assumption.
 | ComfyUI has no `/health` route; liveness = port check or `/system_stats`; unknown paths return bare 404 (no JSON error body) | installed 0.34.2 source + live survey |
 | System Python 3.12 **has** PyGObject 3.48.2 (Gtk 4.14, Adw 1.5 typelibs importable) — the earlier "no GTK bindings" row was a venv-scoped check | import checks, T3 survey |
 | GNOME tray host: `gnome-shell-extension-appindicator` 58 installed (apt) + enabled; shell must restart once to scan the dir; watcher `org.kde.StatusNotifierWatcher` live on bus | live, T3, user-confirmed rendering |
-| SNI tray item on GNOME X11: icon renders in top bar; extension requires `Menu` property or drops the item silently (journal error); double-click → `Activate` → Adw window opened; single click dead without a D-Bus menu | live, T3, `tests/test-tray-icon-render.py`, user-confirmed |
+| SNI tray item on GNOME X11: icon renders in top bar; extension requires `Menu` property or drops the item silently (journal error); double-click → `Activate` → Adw window opened; single click dead without a D-Bus menu | live, T3, `tests/desktop/test-tray-icon-render.py`, user-confirmed |
 | COSMIC `cosmic-applet-status-area` implements SNI watcher + `com.canonical.dbusmenu` host natively (no extension needed) | strings in installed binary, T3 |
 | Pop!_OS 24.04 sessions available: `gnome` (X11), `gnome-wayland`, `cosmic` (Wayland) — "standard Pop!_OS setting" = COSMIC | `ls /usr/share/xsessions /usr/share/wayland-sessions` |
 
@@ -53,7 +53,7 @@ second table may not be used as a design assumption.
 |---|---|---|
 | Pause surviving a config reload / restart (documented, not exercised) | Panel pause-state fidelity | Test with `-watch-config` |
 | `PUT /api/profiles/active` (no profiles exist in this config) | Only if profiles are ever adopted | Test then |
-| COSMIC Wayland: SNI icon render + click matrix (host is source-verified) | Perch's second desktop — click semantics decide the interaction spec | Run `python3 tests/test-tray-icon-render.py` in a COSMIC session |
+| COSMIC Wayland: SNI icon render + click matrix (host is source-verified) | Perch's second desktop — click semantics decide the interaction spec | Run `python3 tests/desktop/test-tray-icon-render.py` in a COSMIC session |
 | GNOME Wayland: tray icon render (extension is display-agnostic) | Same code path as X11, one check | Same script in a GNOME Wayland session |
 | `cosmic-session` honors `~/.config/autostart` (XDG autostart) | Perch session-autostart on COSMIC | Check inside a COSMIC session |
 | Middle-click → `SecondaryActivate` on GNOME | Tray interaction completeness | Falls out of the session re-runs |

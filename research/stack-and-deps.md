@@ -2,7 +2,7 @@
 
 **Recommendation, not survey.** Every claim below was executed on this machine
 (2026-12-07, GNOME 46 / X11 session) unless explicitly marked *pending*.
-Transcript notes are inline; the render vehicle is `tests/test-tray-icon-render.py`.
+Transcript notes are inline; the render vehicle is `tests/desktop/test-tray-icon-render.py`.
 
 ## Recommendation
 
@@ -80,7 +80,7 @@ session once.
   installed binary) — COSMIC's top bar hosts SNI icons **natively, no
   extension needed**.
 - Click semantics and actual rendering: **pending** — one run of
-  `tests/test-tray-icon-render.py` inside a COSMIC session settles it
+  `tests/desktop/test-tray-icon-render.py` inside a COSMIC session settles it
   (strings suggest activate-without-menu is supported: "Error activating
   status notifier item without menu proxy: clicked" implies a click→activate
   path exists).
@@ -165,7 +165,7 @@ ComfyUI row and vice versa.
 
 ## Open items (all cheap, none block the recommendation)
 
-1. **COSMIC render + click matrix** — run `python3 tests/test-tray-icon-render.py`
+1. **COSMIC render + click matrix** — run `python3 tests/desktop/test-tray-icon-render.py`
    in a COSMIC session; confirm icon renders and which click activates.
 2. **GNOME Wayland render** — same script, optional, same-extension confidence already high.
 3. **cosmic-session honors XDG autostart** — check once inside COSMIC

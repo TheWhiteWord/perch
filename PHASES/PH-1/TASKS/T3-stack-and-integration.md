@@ -115,7 +115,7 @@ where this session permits:
 - [x] System state left clean: test process stopped, watcher list empty, no servers
       started, GPU untouched; extension left installed-and-enabled (it is perch's
       production dependency and the user wants the toolbar)
-- [x] One test file added: `tests/test-tray-icon-render.py` — justified as the
+- [x] One test file added: `tests/desktop/test-tray-icon-render.py` — justified as the
       verification vehicle required by the brief ("verified rendering") and the
       re-runnable probe for the pending COSMIC / GNOME Wayland checks; naming follows
       `test-(description).py`
