@@ -36,13 +36,34 @@ _STYLE = Path(__file__).resolve().parent / "ui" / "style.css"
 # a plain XMoveWindow configure request on the client is honored.
 _TOP_BAR_H = 32  # this session's GNOME panel height (mutter places at y=32)
 _EDGE_MARGIN = 6
-# The move is re-issued for ~1.5 s: mutter places a newly mapped window
-# itself and can apply that placement after the first move (verified
-# live — the first open after a hide lost the race to it).
+# The pre-map claim: mutter places every newly mapped window itself
+# (its cascade — visibly wrong, then corrected) unless the client marks
+# the position as its own. Setting USPosition in WM_NORMAL_HINTS before
+# the map suppresses the WM placement, so the window first APPEARS in
+# the right place (verified live — the alternative was left-then-jump).
+_US_POSITION = 1  # XSizeHints.flags: USPosition
+# The move is still re-issued for ~1.5 s after every present as the
+# safety net: the WM can reposition despite the claim, and the window
+# width settles only after the first layout.
 _POSITION_RETRY_MS = 100
 _POSITION_ATTEMPTS = 15
 
 _xlib = None
+
+
+class _XSizeHints(ctypes.Structure):
+    _fields_ = (
+        ("flags", ctypes.c_long),
+        ("x", ctypes.c_int), ("y", ctypes.c_int),
+        ("width", ctypes.c_int), ("height", ctypes.c_int),
+        ("min_width", ctypes.c_int), ("min_height", ctypes.c_int),
+        ("max_width", ctypes.c_int), ("max_height", ctypes.c_int),
+        ("width_inc", ctypes.c_int), ("height_inc", ctypes.c_int),
+        ("min_aspect_x", ctypes.c_int), ("min_aspect_y", ctypes.c_int),
+        ("max_aspect_x", ctypes.c_int), ("max_aspect_y", ctypes.c_int),
+        ("base_width", ctypes.c_int), ("base_height", ctypes.c_int),
+        ("win_gravity", ctypes.c_int),
+    )
 
 
 def _x11_move(xid: int, x: int, y: int) -> None:
@@ -51,9 +72,15 @@ def _x11_move(xid: int, x: int, y: int) -> None:
         lib = ctypes.CDLL(ctypes.util.find_library("X11"))
         lib.XOpenDisplay.restype = ctypes.c_void_p
         lib.XMoveWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int]
+        lib.XSetWMNormalHints.argtypes = [
+            ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(_XSizeHints)]
         _xlib = lib
     dpy = _xlib.XOpenDisplay(None)
     _xlib.XMoveWindow(dpy, xid, x, y)
+    hints = _XSizeHints()
+    hints.flags = _US_POSITION
+    hints.x, hints.y = x, y
+    _xlib.XSetWMNormalHints(dpy, xid, ctypes.byref(hints))
     _xlib.XFlush(dpy)
 
 
@@ -105,6 +132,9 @@ class PerchApp(Adw.Application):
         window.connect("close-request", self._on_close_request)
         # visibility is the comfy poll cadence signal (1 s open, 5 s not)
         window.connect("notify::visible", self._on_visibility)
+        # pre-map position claim: runs between X-window creation and
+        # the first map — mutter then skips its own placement
+        window.connect("realize", self._on_window_realize)
         self._window = window
         # --hidden (the autostart observer): only the tray ring comes
         # up — the panel is summoned by double-click like anywhere
@@ -118,6 +148,16 @@ class PerchApp(Adw.Application):
         )
         self._provider.start(self._on_snapshot)
         self._schedule_top_right()
+
+    def _on_window_realize(self, window) -> None:
+        surface = window.get_surface()
+        if not isinstance(surface, GdkX11.X11Surface):
+            return  # Wayland: the compositor positions
+        geo = window.get_display().get_primary_monitor().get_geometry()
+        width = window.get_width() or _WINDOW_WIDTH
+        _x11_move(surface.get_xid(),
+                  geo.x + geo.width - width - _EDGE_MARGIN,
+                  geo.y + _TOP_BAR_H)
 
     def _schedule_top_right(self) -> None:
         self._position_attempts = 0

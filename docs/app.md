@@ -58,11 +58,14 @@ height follows the panel's content — banners and expanders grow it, and
 expander animations (GTK4 windows keep the size the WM confirmed: growing
 is automatic, shrinking is not). The shell opens under the top bar at the
 right edge of the primary monitor, next to the tray icon that summons it.
-Placement is an XMoveWindow configure request re-issued on a ~100 ms retry
-loop for ~1.5 s after every present: the WM applies its own placement to
-a newly mapped window and can apply it after the first move, so a
-one-shot move loses the race (GNOME's WM also ignores the spec
-positioning message; on Wayland the compositor decides). Closing
+The position is claimed before the first map — a realize hook moves the
+X window and marks it `USPosition` in `WM_NORMAL_HINTS`, which tells the
+WM the client positioned the window, so mutter skips its own cascade
+placement and the panel first appears in place. A ~100 ms retry loop
+re-issues the move for ~1.5 s after every present as the safety net
+(the WM can reposition despite the claim, and the width settles only
+after the first layout; GNOME's WM also ignores the spec positioning
+message; on Wayland the compositor decides). Closing
 the panel hides it — the app keeps running from the tray; the tray's
 right-click menu quits it (perch only — services keep running).
 
