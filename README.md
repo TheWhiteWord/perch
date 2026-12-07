@@ -21,6 +21,7 @@ implementation is the next phase.
 | [`research/capabilities.md`](research/capabilities.md) | The UI inventory: everything the panel can show and do |
 | [`specs/ui-specialist-task.md`](specs/ui-specialist-task.md) | The task file for the UI specialist — scope, contract, deliverables |
 | [`specs/ui-design.md`](specs/ui-design.md) | The decided UI design (approach B; interactive mockup alongside) |
+| [`task/integration-plan.md`](task/integration-plan.md) | The staged plan: build the UI, wire the backend — practices, tree, order |
 | [`docs/inference-plane.md`](docs/inference-plane.md) | The environment perch runs against (llama-swap, ComfyUI, Hermes) |
 | [`docs/open/`](docs/open/README.md) | Unresolved items, one file each, by category |
 
