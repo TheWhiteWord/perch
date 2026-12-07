@@ -8,7 +8,7 @@ from gi.repository import Gtk
 
 from perch import intents, state
 from perch.ui import chips
-from perch.ui.buttons import icon_button, set_dimmed, set_icon
+from perch.ui.buttons import AckTracker, icon_button, set_dimmed, set_icon
 from perch.ui.lights import indicator_light, update_light
 
 _SECTION_ICON = "perch-cpu-symbolic"
@@ -19,6 +19,7 @@ class SwapSection(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.add_css_class("sec")
         self._on_intent = on_intent
+        self._acks = AckTracker()
         self._enabled = {"power": True, "pause": False, "unload_all": False,
                          "open_ui": False}
         self._paused = False
@@ -42,7 +43,7 @@ class SwapSection(Gtk.Box):
 
         self._unload_all = icon_button(
             "edit-clear-all-symbolic", "Unload all (also embedding)")
-        self._unload_all.connect("clicked", lambda *_: self._fire("unload_all", intents.UnloadAll()))
+        self._unload_all.connect("clicked", lambda *_: self._unload_all_clicked())
         row.append(self._unload_all)
 
         self._open_ui = icon_button("window-new-symbolic", "Open swap UI")
@@ -106,17 +107,41 @@ class SwapSection(Gtk.Box):
 
         self._chips.update(snap.models, enabled=not down)
         self._version.set_text(f"llama-swap {snap.version}" if snap.version else "llama-swap")
+        self._acks.settle(snap)
 
     def _power_clicked(self) -> None:
-        intent = intents.SwapStart() if self._down else intents.SwapStop()
-        self._fire("power", intent)
+        if self._down:
+            self._fire_ack(
+                "power", self._power, lambda s: s.reachable, intents.SwapStart())
+        else:
+            self._fire_ack(
+                "power", self._power, lambda s: not s.reachable, intents.SwapStop())
 
     def _pause_clicked(self) -> None:
-        intent = intents.Resume() if self._paused else intents.PauseAll()
-        self._fire("pause", intent)
+        if self._paused:
+            self._fire_ack(
+                "pause", self._pause, lambda s: not s.paused, intents.Resume())
+        else:
+            self._fire_ack(
+                "pause", self._pause, lambda s: s.paused, intents.PauseAll())
+
+    def _unload_all_clicked(self) -> None:
+        self._fire_ack(
+            "unload_all", self._unload_all,
+            lambda s: not any(
+                m.state is state.ModelLoadState.LOADED for m in s.models),
+            intents.UnloadAll())
 
     def _fire(self, name: str, intent) -> None:
         self._on_intent(intent, self._enabled.get(name, False))
+
+    def _fire_ack(self, name: str, btn, condition, intent) -> None:
+        """Emit with the in-flight amber pulse — enabled clicks only (a
+        wrong-state click is a logged no-op and stays silent)."""
+        enabled = self._enabled.get(name, False)
+        if enabled:
+            self._acks.add(btn, condition)
+        self._on_intent(intent, enabled)
 
     def _toggle_models(self) -> None:
         reveal = not self._models_revealer.get_reveal_child()

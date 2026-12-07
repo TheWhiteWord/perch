@@ -12,7 +12,7 @@ from gi.repository import Gtk
 
 from perch import intents, state
 from perch.ui.banners import banner
-from perch.ui.buttons import icon_button, set_dimmed, set_icon
+from perch.ui.buttons import AckTracker, icon_button, set_dimmed, set_icon
 from perch.ui.lights import indicator_light, update_light, queue_dots
 
 _SECTION_ICON = "image-x-generic-symbolic"
@@ -23,6 +23,7 @@ class ComfySection(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.add_css_class("sec")
         self._on_intent = on_intent
+        self._acks = AckTracker()
         self._enabled = {"power": True, "restart": False, "cancel": False,
                          "free": False, "open_ui": False, "start_log": False}
 
@@ -43,16 +44,16 @@ class ComfySection(Gtk.Box):
         row.append(self._power)
 
         self._restart = icon_button("view-refresh-symbolic", "Restart")
-        self._restart.connect("clicked", lambda *_: self._fire("restart", intents.ComfyRestart()))
+        self._restart.connect("clicked", lambda *_: self._restart_clicked())
         row.append(self._restart)
 
         self._cancel = icon_button("process-stop-symbolic", "Cancel current job")
-        self._cancel.connect("clicked", lambda *_: self._fire("cancel", intents.CancelJob(self._job_id)))
+        self._cancel.connect("clicked", lambda *_: self._cancel_clicked())
         self._cancel.set_visible(False)
         row.append(self._cancel)
 
         self._free = icon_button("edit-clear-symbolic", "Free VRAM")
-        self._free.connect("clicked", lambda *_: self._fire("free", intents.Free()))
+        self._free.connect("clicked", lambda *_: self._free_clicked())
         row.append(self._free)
 
         self._open_ui = icon_button("window-new-symbolic", "Open ComfyUI")
@@ -155,13 +156,46 @@ class ComfySection(Gtk.Box):
         else:
             self._last_job.set_visible(False)
         self._version.set_text(f"ComfyUI {snap.version}" if snap.version else "ComfyUI")
+        self._acks.settle(snap)
 
     def _power_clicked(self) -> None:
-        intent = intents.ComfyStart() if self._stopped else intents.ComfyStop()
-        self._fire("power", intent)
+        if self._stopped:
+            self._fire_ack(
+                "power", self._power, lambda s: s.running, intents.ComfyStart())
+        else:
+            self._fire_ack(
+                "power", self._power, lambda s: not s.running, intents.ComfyStop())
+
+    def _restart_clicked(self) -> None:
+        # first leg clears it (the stop); the start's pending window
+        # covers the rest
+        self._fire_ack(
+            "restart", self._restart, lambda s: not s.running,
+            intents.ComfyRestart())
+
+    def _cancel_clicked(self) -> None:
+        jid = self._job_id
+        self._fire_ack(
+            "cancel", self._cancel, lambda s: s.job_id != jid,
+            intents.CancelJob(jid))
+
+    def _free_clicked(self) -> None:
+        # the release is async (~1 s) and lands in the card reading,
+        # not the section snapshot — a short pulse, timeout-cleared
+        self._fire_ack("free", self._free, lambda s: False, intents.Free(),
+                       timeout_s=2.5)
 
     def _fire(self, name: str, intent) -> None:
         self._on_intent(intent, self._enabled.get(name, False))
+
+    def _fire_ack(self, name: str, btn, condition, intent,
+                  timeout_s: float | None = None) -> None:
+        """Emit with the in-flight amber pulse — enabled clicks only (a
+        wrong-state click is a logged no-op and stays silent)."""
+        enabled = self._enabled.get(name, False)
+        if enabled:
+            self._acks.add(btn, condition, timeout_s)
+        self._on_intent(intent, enabled)
 
     @staticmethod
     def _children(box: Gtk.Box):

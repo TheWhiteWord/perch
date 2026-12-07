@@ -115,7 +115,13 @@ eighth cell exercising the failed-start notice's link).
 Intents are logged to stdout (`intent: Preload('embedding')`), with
 `(disabled in this state)` appended for wrong-state clicks — disabled
 controls dim (~35%) and never hide. Both sections' intents execute
-live (see Executors).
+live (see Executors). Enabled actions pulse **amber on their button**
+from the click until the next snapshot confirms the result (reachable
+flipped, paused flipped, the chip left its state, the job gone), or an
+honest timeout — slow actions render only after the next sweep (a stop
+stays "running" until the reachability poll flips it), so the pulse
+outlives the click, never the truth. Pure input feedback: it never
+changes what state is displayed.
 
 ## Architecture
 
@@ -170,7 +176,7 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 | `ui/section_swap.py` | Swap section: light, power toggle, pause/resume, unload-all, open UI, Models expander (chips + version line) |
 | `ui/section_comfy.py` | ComfyUI section: light, queue dots, power toggle, restart, cancel, free, open UI, More expander (last-job + version), in-section notices (live-but-broken, failed start) |
 | `ui/chips.py` | Model chip grid, per-kind symbolic icons; chips persist across snapshots and update in place (rebuilt only when the model set changes — per-snapshot rebuilds reset hover state) |
-| `ui/buttons.py` | Shared flat icon-button helper (sizing, dim-not-disable) |
+| `ui/buttons.py` | Shared flat icon-button helper (sizing, dim-not-disable) + the in-flight ack tracker (action pulse) |
 | `icons/` | Hand-drawn symbolic SVGs with no Adwaita equivalent (cpu chip, chat bubble, embed hierarchy), added to the icon-theme search path at startup |
 | `ui/style.css` | The few visual bits libadwaita does not provide (lights, pulse, banners, chips, dimming) |
 

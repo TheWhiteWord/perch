@@ -73,6 +73,12 @@ window.background {
   min-height: 34px;
   border-radius: 9px;
 }
+/* an in-flight action pulses amber from click until the snapshot
+confirms it landed (or its honest timeout) */
+.ib.starting {
+  color: @warning_color;
+  animation: perch-pulse 1.3s ease-in-out infinite;
+}
 
 /* wrong-state controls dim, never hide */
 .dimmed {

@@ -7,7 +7,7 @@ from __future__ import annotations
 from gi.repository import Gtk
 
 from perch import intents, state
-from perch.ui.buttons import icon_button, set_dimmed, set_icon
+from perch.ui.buttons import AckTracker, icon_button, set_dimmed, set_icon
 
 KIND_ICONS = {
     state.ModelKind.CHAT: "perch-chat-symbolic",
@@ -27,6 +27,7 @@ class ModelChips(Gtk.Box):
     def __init__(self, on_intent):
         super().__init__(spacing=6, homogeneous=True)
         self._on_intent = on_intent
+        self._acks = AckTracker()
         self._chips: dict[str, Gtk.Button] = {}
         self._kinds: dict[str, state.ModelKind] = {}
         self._models: dict[str, state.ModelInfo] = {}
@@ -49,6 +50,7 @@ class ModelChips(Gtk.Box):
         for m in models:
             self._models[m.id] = m
             self._update_chip(self._chips[m.id], m)
+        self._acks.settle(models)
 
     def _chip(self, model: state.ModelInfo) -> Gtk.Button:
         btn = icon_button(KIND_ICONS[model.kind], model.id)
@@ -66,7 +68,7 @@ class ModelChips(Gtk.Box):
             btn.remove_css_class("loaded")
         if model.state is state.ModelLoadState.STARTING:
             btn.add_css_class("starting")
-        else:
+        elif not self._acks.active(btn):
             btn.remove_css_class("starting")
         if self._kinds.get(model.id) != model.kind:
             set_icon(btn, KIND_ICONS[model.kind])
@@ -77,6 +79,25 @@ class ModelChips(Gtk.Box):
         m = self._models.get(model_id)
         if m is None:
             return
+        btn = self._chips.get(model_id)
+        if btn is not None and self._enabled:
+            if m.state is state.ModelLoadState.LOADED:
+                # unloading: cleared when the chip stops being loaded
+                self._acks.add(
+                    btn,
+                    lambda ms: all(
+                        x.id != model_id
+                        or x.state is not state.ModelLoadState.LOADED
+                        for x in ms))
+            else:
+                # preloading: cleared when the chip leaves idle — the
+                # starting state's own pulse then takes over seamlessly
+                self._acks.add(
+                    btn,
+                    lambda ms: all(
+                        x.id != model_id
+                        or x.state is not state.ModelLoadState.IDLE
+                        for x in ms))
         intent = (
             intents.Unload(m.id)
             if m.state is state.ModelLoadState.LOADED
