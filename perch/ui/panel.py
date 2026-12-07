@@ -27,7 +27,12 @@ class Panel(Gtk.Box):
         self.append(self._comfy)
 
     def update(self, snap: state.Snapshot) -> None:
-        self._card.update(snap.card)
+        # "active work" for the card-room color: a render in progress or a
+        # model loading — loaded-but-idle stays grey
+        active = snap.comfy.job_id is not None or any(
+            m.state is state.ModelLoadState.STARTING for m in snap.swap.models
+        )
+        self._card.update(snap.card, active)
 
         child = self._banners.get_first_child()
         while child is not None:

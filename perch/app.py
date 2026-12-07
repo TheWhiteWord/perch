@@ -4,10 +4,13 @@ provider feeds the panel; intents are received and logged, never executed
 
 from __future__ import annotations
 
+import ctypes
+import ctypes.util
+import signal
 import sys
 from pathlib import Path
 
-from gi.repository import Adw, Gtk
+from gi.repository import Adw, GdkX11, GLib, Gtk
 
 from perch.provider import Provider
 from perch.provider_mock import MockProvider
@@ -18,6 +21,27 @@ _APP_ID = "org.perch.Panel"
 _WINDOW_WIDTH = 348  # the mockup's 320px popover + window padding
 _ICONS_DIR = Path(__file__).resolve().parent / "icons"
 _STYLE = Path(__file__).resolve().parent / "ui" / "style.css"
+
+# Placement under the session's top bar, right edge of the primary
+# monitor (next to the tray icon that opens the panel). GNOME's WM
+# ignores spec positioning requests (_NET_MOVERESIZE_WINDOW, tested);
+# a plain XMoveWindow configure request on the client is honored.
+_TOP_BAR_H = 32  # this session's GNOME panel height (mutter places at y=32)
+_EDGE_MARGIN = 6
+
+_xlib = None
+
+
+def _x11_move(xid: int, x: int, y: int) -> None:
+    global _xlib
+    if _xlib is None:
+        lib = ctypes.CDLL(ctypes.util.find_library("X11"))
+        lib.XOpenDisplay.restype = ctypes.c_void_p
+        lib.XMoveWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int]
+        _xlib = lib
+    dpy = _xlib.XOpenDisplay(None)
+    _xlib.XMoveWindow(dpy, xid, x, y)
+    _xlib.XFlush(dpy)
 
 
 class PerchApp(Adw.Application):
@@ -72,6 +96,22 @@ class PerchApp(Adw.Application):
             on_activate=self._show_panel, on_secondary=self._show_panel
         )
         self._provider.start(self._on_snapshot)
+        GLib.idle_add(self._position_top_right)
+
+    def _position_top_right(self) -> bool:
+        window = self._window
+        if window is None or not window.get_visible():
+            return GLib.SOURCE_REMOVE
+        surface = window.get_surface()
+        if not isinstance(surface, GdkX11.X11Surface):
+            return GLib.SOURCE_REMOVE  # Wayland: the compositor positions
+        monitor = window.get_display().get_primary_monitor()
+        geo = monitor.get_geometry()
+        width = window.get_width() or _WINDOW_WIDTH
+        xid = surface.get_xid()
+        x = geo.x + geo.width - width - _EDGE_MARGIN
+        _x11_move(xid, x, geo.y + _TOP_BAR_H)
+        return GLib.SOURCE_REMOVE
 
     def _on_close_request(self, _window) -> bool:
         _window.hide()
@@ -80,6 +120,7 @@ class PerchApp(Adw.Application):
     def _show_panel(self) -> None:
         if self._window is not None:
             self._window.present()
+            GLib.idle_add(self._position_top_right)
 
     def _on_snapshot(self, snap) -> None:
         if self._panel is not None:
@@ -93,8 +134,6 @@ class PerchApp(Adw.Application):
 
 
 def main() -> None:
-    import signal
-
     # dev convenience: Ctrl+C terminates (with the tray the app outlives
     # the window; SIGTERM is the designed stop path)
     signal.signal(signal.SIGINT, signal.SIG_DFL)

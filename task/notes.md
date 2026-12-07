@@ -26,6 +26,11 @@ and place them under the task(s) they affect.
   code parity with `tests/desktop/test-tray-icon-render.py`, not live this
   session — the T07 failure pass can cover it if it wants the watcher
   gone for a moment.
+- **Window positioning is X11-only**: GNOME's WM ignores
+  `_NET_MOVERESIZE_WINDOW` (tested live) but honors an `XMoveWindow`
+  configure request on the client — that is how `app.py` places the panel
+  top-right. On Wayland the compositor positions (guarded in code); a
+  Wayland session check should cover placement during the T07 pass.
 
 ## T03 / T05 — providers
 

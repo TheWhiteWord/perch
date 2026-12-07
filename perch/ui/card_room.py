@@ -1,6 +1,9 @@
 """The card-room header: VRAM ring gauge with "X.X of 16" inside, plus a
-thin device-wide usage bar (amber past 85%). A stale reading dims the ring
-and swaps the label — an explicit rendered state, never silence."""
+thin device-wide usage bar. Grey by default; yellow while work is
+actively running (a render in progress or a model loading) or when the
+card passes 85% — usage alone never draws attention, activity does.
+A stale reading dims the ring and swaps the label — an explicit rendered
+state, never silence."""
 
 from __future__ import annotations
 
@@ -12,6 +15,8 @@ from gi.repository import Gtk
 from perch.state import CardReading
 
 _STROKE = 6.0
+# the mockup's fill-warning (#fbb315) — same yellow the tray ring uses
+_YELLOW = (0.984, 0.702, 0.082)
 
 
 class CardRoom(Gtk.Box):
@@ -54,23 +59,22 @@ class CardRoom(Gtk.Box):
         self.append(overlay)
         self.append(side)
         self._card: CardReading | None = None
+        self._active = False
 
-    def update(self, card: CardReading) -> None:
+    def update(self, card: CardReading, active: bool) -> None:
+        """`active`: work in progress (render running or model loading)."""
         self._card = card
+        self._active = active
         self._used_label.set_text(f"{card.used_gib:.1f}")
         self._of_label.set_text(f"of {card.total_gib:.0f}")
         frac = min(card.used_gib / card.total_gib, 1.0)
         self._bar.set_fraction(frac)
-        if frac > 0.85:
+        hi = active or frac > 0.85
+        if hi:
             self._bar.add_css_class("hi")
         else:
             self._bar.remove_css_class("hi")
-        if card.stale:
-            self._status.set_text("card reading stale")
-            self._status.add_css_class("stale-label")
-        else:
-            self._status.set_text("card room")
-            self._status.remove_css_class("stale-label")
+        self._status.set_text("card reading stale" if card.stale else "card room")
         self._ring.queue_draw()
 
     def _draw_ring(self, _area, cr: cairo.Context, width: int, height: int) -> None:
@@ -82,6 +86,7 @@ class CardRoom(Gtk.Box):
         cx, cy = width / 2, height / 2
         r = min(cx, cy) - _STROKE / 2
         frac = min(card.used_gib / card.total_gib, 1.0)
+        hi = self._active or frac > 0.85
 
         cr.set_line_width(_STROKE)
         cr.set_line_cap(cairo.LINE_CAP_ROUND)
@@ -90,7 +95,9 @@ class CardRoom(Gtk.Box):
         cr.stroke()
 
         if frac > 0.0:
-            hi = frac > 0.85
+            if hi:
+                cr.set_source_rgba(*_YELLOW, alpha)
+            else:
+                cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.55 * alpha)
             cr.arc(cx, cy, r, -math.pi / 2, -math.pi / 2 + frac * 2 * math.pi)
-            cr.set_source_rgba(fg.red, fg.green, fg.blue, (0.85 if hi else 0.55) * alpha)
             cr.stroke()

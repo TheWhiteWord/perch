@@ -82,3 +82,11 @@ watcher needs a shell restart — not exercised this session).
 only hides to tray; SIGTERM works but is not user-facing. If a quit path
 is wanted (e.g. middle-click-to-quit or a panel menu), it is a design
 addition to decide before the integration pass.
+
+**Post-review amendments (user, same session):** panel window placed
+top-right under the bar next to the tray icon (XMoveWindow configure
+request — the WM ignores `_NET_MOVERESIZE_WINDOW`, tested); the card-room
+ring/usage-bar color rule amended: grey by default, yellow for active work
+(render in progress or model loading) or >85% usage — recorded in
+`specs/ui-design.md`; the "card reading stale" label is grey; the tray
+ring stays as delivered (user-confirmed fine).

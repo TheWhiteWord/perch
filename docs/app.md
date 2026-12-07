@@ -23,8 +23,12 @@ a `libstdc++` that breaks typelib loading; the user's session is unaffected.
 The panel is a popover-shaped shell: an undecorated window whose background
 is transparent, with the panel drawn as a rounded translucent card
 (background at 85% — the desktop shows through slightly). The app name is
-not shown; a floating close X sits top-right inside the card. Closing the
-panel hides it — the app keeps running from the tray.
+not shown; a floating close X sits top-right inside the card. The shell
+opens under the top bar at the right edge of the primary monitor, next to
+the tray icon that summons it (placed via an XMoveWindow configure
+request — GNOME's WM ignores the spec positioning message; on Wayland
+the compositor decides). Closing the panel hides it — the app keeps
+running from the tray.
 
 ## Tray
 
@@ -97,7 +101,7 @@ providers (mock now, live adapters later)        ui/ (pure presentation)
 | `app.py` | Application lifecycle, provider→UI wiring, intent logging |
 | `tray.py` | SNI tray item: ring icon, registration, Activate handling |
 | `ui/panel.py` | Popover composition: header, banners, both sections |
-| `ui/card_room.py` | VRAM ring gauge + usage bar (amber past 85%, stale dim) |
+| `ui/card_room.py` | VRAM ring gauge + usage bar (grey; yellow for active work or >85%; stale dim) |
 | `ui/lights.py` | Indicator light + busy pulse, queue-depth dots |
 | `ui/banners.py` | unreachable / paused / crash banners (with logs link) |
 | `ui/section_swap.py` | Swap section: light, power toggle, pause/resume, unload-all, open UI, Models expander |

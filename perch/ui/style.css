@@ -129,10 +129,10 @@ window.background {
   background-color: alpha(@window_fg_color, 0.1);
 }
 .vbar trough highlight {
-  background-color: alpha(@window_fg_color, 0.55);
+  background-color: alpha(@window_fg_color, 0.45);
 }
 .vbar.hi trough highlight {
-  background-color: @warning_color;
+  background-color: #fbb315;
 }
 
 /* ring center reading */
@@ -145,7 +145,4 @@ window.background {
 .detail {
   font-size: x-small;
   color: alpha(@window_fg_color, 0.55);
-}
-.stale-label {
-  color: @warning_color;
 }

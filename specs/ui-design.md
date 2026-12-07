@@ -14,8 +14,12 @@ handoff that was cut short), so implementers do not have to parse its JS.
    paused or crashed-with-nothing-loaded, otherwise neutral); a stale reading
    dims it. State is readable without opening anything.
 2. **Popover panel (~320 px, compact — never a big window).** Top: a
-   card-room header (ring with "X.X of 16", thin usage bar, amber past 85%,
-   "card reading stale" label when dimmed). Then state banners when present.
+   card-room header (ring with "X.X of 16", thin usage bar — grey by
+   default, yellow while work is actively running (a render in progress or
+   a model loading) or when usage passes 85%; usage alone never draws
+   attention, activity does — the arc length carries the level. "card
+   reading stale" label when dimmed, grey like the rest of the card-room
+   text). Then state banners when present.
    Then two independent sections:
    - **llama-swap:** indicator light; a power toggle — a single button
      slightly larger than the rest, showing Start when the daemon is down
