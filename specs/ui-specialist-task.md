@@ -107,20 +107,24 @@ executors — nothing in your code should need to change for that.
 ## Phase A — mockups in chat first (no code committed)
 
 Before any implementation, present **two to four distinct design approaches**
-in chat. For each:
+in chat. How you present each is your call — use whatever makes the design most
+intuitive to evaluate: chat artifacts, wireframes, or small throwaway working
+mockups you can run and iterate on. Nothing from this phase is committed to the
+repo; Phase B is the only deliverable that lands.
 
-- an ASCII wireframe (window and, if applicable, tray menu) of the main states:
-  normal, one section down, paused, model crashed (empty ≠ all-good), render in
-  progress;
+Whatever the medium, each approach must communicate:
+
+- the main states: normal, one section down, paused, model crashed
+  (empty ≠ all-good), render in progress — including the tray icon/menu where
+  applicable;
 - the interaction story: what a click on each row/button does, what feedback
   appears, what the tray icon shows in each situation;
 - your rationale in two or three sentences — what this approach optimizes
   (density? glanceability? minimal clicks?) and its cost;
 - which open `docs/open/panel/` items your approach answers and how.
 
-Keep this phase text-only — fast to produce, cheap to iterate. The user picks
-one (or a merge); you refine the chosen one in chat until approved. Only then
-does Phase B start.
+The user picks one (or a merge); you refine the chosen one in chat until
+approved. Only then does Phase B start.
 
 ## Phase B — implementation as a repo patch
 
