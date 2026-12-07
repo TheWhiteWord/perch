@@ -1,4 +1,4 @@
-# Stack and integration — decision + cost (phase 1, §C)
+# Stack and integration — decision + cost
 
 **Recommendation, not survey.** Every claim below was executed on this machine
 (2026-12-07, GNOME 46 / X11 session) unless explicitly marked *pending*.
@@ -100,7 +100,7 @@ session once.
 | `libayatana-appindicator3` | C lib present but **no GIR typelib and no apt candidate** → Python binding route unavailable |
 | `gir1.2-ayatanaappindicator3` | not in the Pop!_OS 24.04 repo |
 
-Correction to `research/README.md` (2026-12-06 row): system Python *does* have
+Correction (2026-12-06): system Python *does* have
 GTK bindings; the earlier import check must have run inside a venv.
 
 ## Distribution
@@ -163,17 +163,13 @@ ComfyUI row and vice versa.
 | systemd unit / boot-start of any server | user decision: perch observes, never starts; also directive: no supervision |
 | Retry/eviction/TTL logic in perch | directives §1 — every panel action maps 1:1 to a public upstream endpoint |
 
-## Open items (all cheap, none block the recommendation)
+## Open items
 
-1. **COSMIC render + click matrix** — run `python3 tests/desktop/test-tray-icon-render.py`
-   in a COSMIC session; confirm icon renders and which click activates.
-2. **GNOME Wayland render** — same script, optional, same-extension confidence already high.
-3. **cosmic-session honors XDG autostart** — check once inside COSMIC
-   (gnome-session side is standard spec).
-4. Middle-click (`SecondaryActivate`) on GNOME — source-verified only; falls out
-   of item 1/2 runs if exercised.
-5. `com.canonical.dbusmenu` minimal server (only if the UI spec chooses the
-   single-click menu pattern on GNOME).
+All unresolved follow-ups from this decision live in `docs/open/` (one file
+each): the COSMIC render/click matrix and GNOME Wayland render checks
+(`desktop/`), the `cosmic-session` XDG-autostart check (`desktop/`), and the
+conditional `com.canonical.dbusmenu` server (`panel/tray-activation-gnome.md`).
+None block the recommendation.
 
 ## Transcript notes (key commands, GNOME X11, 2026-12-07)
 

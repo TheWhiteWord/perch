@@ -1,9 +1,9 @@
 # tests
 
 Live, manual verification probes — each one is executed against a real service or
-desktop session and its results recorded in `research/`. No test here is an
-automated regression suite; nothing runs on CI. Add a test only when a research
-brief demands verified evidence (no speculative tests).
+desktop session and its results recorded in `docs/`. No test here is an
+automated regression suite; nothing runs on CI. Add a test only when a doc or
+open item demands verified evidence (no speculative tests).
 
 Naming: `test-(description).py` (or descriptive artifact names for transcripts).
 

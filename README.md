@@ -1,32 +1,45 @@
 # perch
 
-A top-bar panel for seeing and controlling local AI inference.
-
-**llama-swap** owns every model server (LLM, TTS, ASR). perch reads llama-swap's APIs
-and shows you the state; it starts and stops things from one place. ComfyUI is outside
-swap by design — driven by the agent session (comfy-mcp lifecycle tools), by hand
-(the `comfyui` command, full-page UI), or from perch's own start / stop / restart
-buttons (start spawns the same `comfyui` launcher; stop via comfy-cli `--port`;
-phase 1 verifies). perch is not an inference server, not a workflow engine, and not
-a tool provider for the agent.
-
-- **[docs/design-intent.md](docs/design-intent.md)** — what this is, what it refuses to be
-- **[specs/phase-0-stack.md](specs/phase-0-stack.md)** — the inference plane, before any app code
-- **[tasks/phase-0.md](tasks/phase-0.md)** — making llama-swap own everything
-- **[tasks/phase-1-research.md](tasks/phase-1-research.md)** — what the APIs actually expose
-- **[research/README.md](research/README.md)** — verified facts vs open questions
+A top-bar panel for seeing and controlling local AI inference — what is running
+on this machine right now, what is it using, and can I change that from here?
+It observes and presses buttons; it owns no state, no lifecycle logic, and it is
+never the only way to do anything. It is not an inference server, not a workflow
+engine, and not a tool provider for the agent.
 
 ## Status
 
-Phase 0 defined, not executed. No code yet, deliberately: a panel over a half-owned
-inference plane is the mistake this repo exists to avoid.
+Design research complete (the inference plane is settled and verified; both
+upstream APIs are surveyed live; the stack is chosen). No app code yet —
+implementation is the next phase.
+
+## Read this first
+
+| Doc | What it gives you |
+|---|---|
+| [`docs/design-intent.md`](docs/design-intent.md) | What perch is, what it refuses to be |
+| [`specs/directives.md`](specs/directives.md) | Engineering rules — non-negotiable, governs all code |
+| [`research/capabilities.md`](research/capabilities.md) | The UI inventory: everything the panel can show and do |
+| [`docs/inference-plane.md`](docs/inference-plane.md) | The environment perch runs against (llama-swap, ComfyUI, Hermes) |
+| [`docs/open/`](docs/open/README.md) | Unresolved items, one file each, by category |
+
+Reference (live-verified): [`docs/llama-swap-api.md`](docs/llama-swap-api.md),
+[`docs/comfyui-api.md`](docs/comfyui-api.md),
+[`docs/stack-and-deps.md`](docs/stack-and-deps.md). Test probes: `tests/`
+(see its README — live verification only, no automated suite).
+
+## The plane in one paragraph
+
+**llama-swap** (v279, `:8080`) owns every model server — LLM, TTS, ASR —
+started on request, accounted in one place. **ComfyUI** (`:8188`) stays outside
+swap by design, with no supervisor: whoever needs it starts and stops it (the
+agent session, the user's launcher, or perch's buttons). **Hermes** talks to swap
+directly for chat, TTS and STT. perch reads the two HTTP APIs and renders them.
+Details: `docs/inference-plane.md`.
 
 ## Related
 
-- `/mnt/AI/Projects/Toolbox_API` — the previous attempt. Kept untouched as reference.
-- `/mnt/AI/AI_Runtimes/llama-swap` — the inference plane.
-  **Careful:** the binary is v279 but the source checkout in that folder is still v197. Doc
-  lookups must use v279 docs (GitHub tag `v279` or the release tarball), never the local
-  `README.md`/`config.example.yaml`/`config-schema.json`.
-- `/home/davide/.hermes/plugins/toolbox` — the agent's tools. Stays registered; the Toolbox
-  **API server** is what phase 0 retires. Plugin is the integration reference.
+- `/mnt/AI/AI_Runtimes/llama-swap` — the inference plane. **Careful:** the
+  binary is v279 but the source checkout in that folder is still v197; doc
+  lookups must use v279 material (GitHub tag `v279` or the release tarball).
+- `/mnt/AI/Projects/Toolbox_API` — the previous attempt, untouched as reference.
+  Its API server is retired from the inference path.

@@ -1,4 +1,4 @@
-# ComfyUI — display + lifecycle (live survey)
+# ComfyUI — display + lifecycle (live-verified reference)
 
 **Target:** ComfyUI **0.34.2** (Easy-Install portable, `/media/theww/AI/ComfyUI-Easy-Install/ComfyUI`),
 served on `127.0.0.1:8188` by the user's launcher `~/.local/bin/comfyui` (embedded python,
@@ -45,12 +45,12 @@ panel's start button will spawn it, stopped with `comfy stop --port 8188`. GPU w
    Observed live: a full 1-step render produced 4 `status` events and zero progress events
    on the observer socket. **Polling is sufficient; the WS adds only a free "queue changed"
    nudge.**
-6. **Scope deviations (recorded, deliberate):** §B's OOM-guard pre/post and manual-`/free`
-   rows were **not re-tested** — the same section marks `POST /free` and OOM coordination out
-   of scope; the pre-guard questions were already answered live in T1
-   (`research/llama-swap-api.md`); the `/free` async-release latency stays in
-   `research/README.md` → unverified, deferred to the OOM-coordination task. The desktop
-   window (`run_comfyui_desktop.sh --remote`) was phase-0-verified (view-only) and was not
+6. **Scope deviations (recorded, deliberate):** the brief's OOM-guard pre/post and
+   manual-`/free` rows were **not re-tested** — the brief marks `POST /free` and OOM
+   coordination out of scope; the pre-guard questions were already answered live in the
+   llama-swap survey (`docs/llama-swap-api.md`); the `/free` async-release latency remains
+   unverified (`docs/open/inference/oom-guard.md`). The desktop
+   window (`run_comfyui_desktop.sh --remote`) was verified earlier (view-only) and was not
    re-opened.
 
 ---
@@ -249,7 +249,7 @@ Polling is free; no subscription is needed on cost grounds.
 
 ## Exclusions and rejections
 
-- **`POST /free`, allocation contracts, OOM coordination** — out of scope per §B; `/free`
+- **`POST /free`, allocation contracts, OOM coordination** — out of scope for this survey; `/free`
   release latency remains unverified, deferred to the OOM-coordination task.
 - **Perch as MCP client / supervisor / keep-alive** — rejected in phase 0 (Task 4); nothing
   here changes it: the three buttons map to one spawn and one CLI command.
@@ -258,7 +258,8 @@ Polling is free; no subscription is needed on cost grounds.
 - **`/object_info`, `/history`, `/settings`, `/features`, `/embeddings`, `/models*`** —
   excluded from the panel: node schemas, UI config, disk inventory; not state.
 - **Cancel-current-job button** — `POST /api/jobs/{id}/cancel` exists (source-verified,
-  phase-0 README) but no decision asks for it; not surveyed further, not proposed.
+  source-verified) but no decision asks for it; not surveyed further, not proposed
+  (see `docs/open/panel/cancel-job-button.md`).
 - **No tests added** — research task; transcripts here are the durable record, raw captures
   in `/tmp` were deleted after write-up.
 
@@ -266,7 +267,7 @@ Polling is free; no subscription is needed on cost grounds.
 
 - **Row content:** running/not (port or `/system_stats` 200), card-room (`vram_free`),
   current job + last-used checkpoint (`/api/jobs`), queue depth (`/queue`), "open UI" link
-  (`http://127.0.0.1:8188`, available whenever running — same server, phase-0 verified).
+  (`http://127.0.0.1:8188`, available whenever it runs — same server, `docs/inference-plane.md`).
 - **Buttons:** start = detached spawn + ~10 s "starting…" window; stop/restart = one CLI call
   with a typed envelope (`ok`, `stopped`, `untracked`, or `port_not_listening` /
   `unverified_process` errors) — button feedback can be exact, not spinners.

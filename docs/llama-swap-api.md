@@ -1,4 +1,4 @@
-# llama-swap API — the control surface (live survey)
+# llama-swap API — the control surface (live-verified reference)
 
 **Target:** llama-swap **v279** (`8c8589e`, built 2026-12-04), the installed binary, run with the
 production config (`/mnt/AI/AI_Runtimes/llama-swap/config.yaml`, `:8080`, 7 models: 4 LLM on
@@ -7,31 +7,30 @@ LLM/TTS). **Everything below was executed against a live instance on 2026-12-06*
 *documented*. Route inventory cross-checked against v279's own source (read live through
 `/api/mcp` → `code__read`, `internal/server/server.go`).
 
-Survey instance: started manually, stopped after (phase-0 practice; no persistent start exists —
-see Deviations). Failure-path probes ran on a scratch instance (`127.0.0.1:8181`, explicit
+Survey instance: started manually, stopped after — no persistent start exists
+(`docs/open/inference/swap-startup.md`). Failure-path probes ran on a scratch instance
+(`127.0.0.1:8181`, explicit
 `startPort: 5900`, two fake models), deleted after.
 
 ---
 
 ## Critical findings and deviations
 
-1. **Phase-0 gate not closed.** Task 5 (Toolbox API stop; Hermes still points at `:8000`) and
-   Task 6 (the gate) are outstanding. Does not contaminate this survey — §A needed only a live
-   v279 — but phase 1 formally "runs after the gate".
-2. **`server.listen` in the production config is dead config.** v279 has **no `server.listen`
+1. **`server.listen` in the production config is dead config.** v279 has **no `server.listen`
    key** (verified: top-level schema via `/api/mcp` → `docs__get_config_schema` lists no
    `server`; a scratch config with `server.listen: 127.0.0.1:8181` bound the default `:8080`).
    Listen is a **`-listen` flag only**. Today it is harmless (config says `0.0.0.0:8080`,
    default is `:8080`), but any future port change via config would silently not happen.
    Not fixed during the survey (config owner's call).
-3. **Unload-all does NOT spare persistent-group members.** With `embedding` (persistent group)
+2. **Unload-all does NOT spare persistent-group members.** With `embedding` (persistent group)
    loaded, `POST /api/models/unload` killed it like any other model (verified live). Affects the
-   phase-0 Task 4 OOM guard: it will also drop `embedding` before a render; it reloads on the
+   generation-script OOM guard (design: `docs/open/inference/oom-guard.md`): it will also drop
+   `embedding` before a render; it reloads on the
    next embeddings request (~1 s, adaptive GPU/CPU). Acceptable, but it was an open question —
    now settled: **spared by nothing; reload is cheap**.
-4. **Two unload response shapes:** `POST /api/models/unload` → `{"msg":"ok"}`;
+3. **Two unload response shapes:** `POST /api/models/unload` → `{"msg":"ok"}`;
    `POST /api/models/unload/{id}` → plain `OK`. Both 200 even when nothing is running.
-5. **`/api/mcp` is llama-swap's self-documentation MCP server** (protocol 2026-07-28,
+4. **`/api/mcp` is llama-swap's self-documentation MCP server** (protocol 2026-07-28,
    header-based: `Mcp-Method`, `Mcp-Name`, `Mcp-Protocol-Version`; 10 tools: `code__*`,
    `config__get_config`, `docs__*`, `sys__now`). It exposes v279's docs, config schema and
    source to any MCP client. Used heavily for this survey. **Noise for perch's panel** — but
@@ -46,7 +45,8 @@ see Deviations). Failure-path probes ran on a scratch instance (`127.0.0.1:8181`
 `POST /v1/audio/speech` with `{"model":"pocket_tts",...}` → **200, `audio/wav`**, 99,884 bytes,
 valid RIFF/PCM 24 kHz (transcript in §Audio). `GET /v1/audio/voices?model=qwen3_tts` →
 `{"model":"qwen3_tts","voices":["bella","clara"]}` **without starting the model** (`/running`
-stayed empty). `/v1/audio/transcriptions` routing: verified live in phase-0 Task 2 (not re-run
+stayed empty). `/v1/audio/transcriptions` routing: verified live during the audio setup
+(not re-run
 here; nothing changed). Full model-dispatched route list (v279 source, `server.go:139-191`):
 JSON-body POSTs include `/v1/chat/completions`, `/v1/responses`, `/v1/completions`,
 `/v1/messages(+count_tokens)`, `/v1/embeddings`, rerank×4, `/infill`, `/completion`,
@@ -178,6 +178,15 @@ On connect, current state is replayed immediately. **Panel verdict: core** — o
 connection replaces polling for rows + in-flight + pause state. (Polling `/running` +
 `/v1/models` remains the viable fallback; cost comparison is §C's question.)
 
+**Addendum (re-probed 2026-12-07, scratch v279 instance, fake models):** the on-connect
+replay is a full snapshot, immediate, in this order: `modelStatus` (every configured model,
+including `state:"stopped"` for unloaded — a state `/running` never shows), `uiConfig`,
+`profileChanged`, `pauseChanged` (the current paused state), `inflight` snapshot. While
+paused, `/running` → `[]` and `/v1/models` → all `unloaded` — **identical to idle**; the SSE
+replay is the only surface that distinguishes paused from idle (no REST pause-state endpoint
+exists; `GET /api/uiConfig` → 404). Also re-confirmed: a top-level config `listen:` key is
+dead exactly like `server.listen` — listen is a `-listen` flag only.
+
 ### `GET /api/performance` — 200; time series
 
 ```json
@@ -302,7 +311,8 @@ own 404 has no `src`).
 
 ## Exclusions and rejections
 
-- **`/comfyui/`, `/audiocpp/` passthroughs** — excluded by phase-0 Task 4 decision (comfy-cli
+- **`/comfyui/`, `/audiocpp/` passthroughs** — excluded by decision (ComfyUI stays out of
+  swap, `docs/inference-plane.md`; comfy-cli
   cannot target path-prefixed bases; perch talks to ComfyUI directly). audio.cpp's own UI
   passthrough is likewise not perch's surface.
 - **`/upstream/{path}` passthrough** — rejected for perch: routing raw upstream requests is

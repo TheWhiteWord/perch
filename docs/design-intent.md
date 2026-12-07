@@ -52,7 +52,11 @@ panel must be an action already available to any HTTP client.
   routing, concurrency).
 - Never hold GPU state in memory as the truth. Read it live. A cached "what's loaded" is
   wrong the moment anything else acts.
-- Never require being started at boot. It is opened when wanted.
+- Never require being started at boot. It is opened when wanted. *(Amended
+  2026-12-07: perch itself starts with the session — as an observer only. Its
+  startup opens two sockets at most and renders whatever it finds, including
+  "down". The servers are never started by perch; see `docs/stack-and-deps.md`
+  → Distribution.)*
 - Never become a dependency of anything else on this machine.
 
 ## Success, concretely
@@ -63,14 +67,17 @@ panel must be an action already available to any HTTP client.
 - You never open a terminal to find out what is loaded.
 - Closing perch changes nothing about what is running.
 
-## Open — for research, not assumed
+## Where the answers live
 
-- Which llama-swap endpoints are useful vs noise for a panel (every one must be enumerated
-  and tested, not read off a doc).
-- Which ComfyUI endpoints are useful, and where the boundary sits between "show me" and
-  "operate on it".
-- The UI stack, and whether a top-bar icon is even reachable on this desktop.
-- Whether the panel should show anything at all about audio.cpp models, which swap launches
-  but cannot introspect.
+The research questions this project opened with are settled — every endpoint
+enumerated and called live, the stack chosen and costed, the desktop surface
+verified. The answers are documented, not assumed:
 
-See `research/` for what has been verified, and `specs/` for what has been decided.
+- **What the panel can show and do** — `research/capabilities.md` (the distilled
+  inventory, including what a panel *cannot* show).
+- **The evidence** — `docs/llama-swap-api.md`, `docs/comfyui-api.md` (live
+  transcripts), `docs/stack-and-deps.md` (stack decision + cost).
+- **The environment** — `docs/inference-plane.md` (what the machine runs and
+  how it is wired).
+- **Still unresolved** — `docs/open/` (one file per open item, by category).
+- **Engineering rules** — `specs/directives.md`.
