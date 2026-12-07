@@ -20,7 +20,8 @@ handoff that was cut short), so implementers do not have to parse its JS.
    - **llama-swap:** indicator light, action icon-buttons (pause/resume,
      unload-all, open swap UI), collapsed "Models" expander.
    - **ComfyUI:** indicator light + queue dots, action icon-buttons
-     (start/stop/restart, open ComfyUI), collapsed "More" expander.
+     (start/stop/restart, cancel current job — shown only while a job runs,
+     free VRAM, open ComfyUI), collapsed "More" expander.
 3. **Detail layers (expand = a decision).**
    - Models: per-model icon chips — loaded = green fill, starting = amber
      pulsing, idle = neutral, all dimmed when swap is down; click a chip =
@@ -57,17 +58,19 @@ handoff that was cut short), so implementers do not have to parse its JS.
 
 `Preload(id)` · `Unload(id)` · `PauseAll()` · `Resume()` · `UnloadAll()` ·
 `OpenSwapUi()` · `ComfyStart()` · `ComfyStop()` · `ComfyRestart()` ·
-`OpenComfyUi()`
+`OpenComfyUi()` · `CancelJob(id)` · `Free()`
 
 Plus two pure-UI toggles (Models / More expansion) that emit nothing.
-Cancellation of in-flight requests is **not** in the design (see
-`docs/open/panel/cancel-job-button.md`).
+`CancelJob` cancels ComfyUI's current job (id from `/api/jobs`); its button
+appears only while a job is running. `Free` is the manual VRAM-release button
+(`POST /free {unload_models, free_memory}`). Swap-side in-flight cancellation
+(`POST /api/inflight/{id}/cancel`) is not in the design — no surface asks for it.
 
 ## Contract mapping — what feeds each element (capabilities rows)
 
 | Element in the design | Data source (`research/capabilities.md`) |
 |---|---|
-| Card-room ring/bar (header + tray arc) | swap `/api/performance` GPU mem — device-wide, **stale while no model is loaded**; cross-check with ComfyUI's always-fresh `vram_free` is a backend wiring decision (see `docs/open/panel/refresh-strategy.md`) |
+| Card-room ring/bar (header + tray arc) | freshest of the two device-wide readings: swap `/api/performance` GPU mem (fresh while a swap model is loaded) and ComfyUI's `vram_free` (fresh while ComfyUI runs); stale only when both are blind (`task/integration-plan.md` → Stage 0 decisions) |
 | Swap section light | `/running` + `/v1/models` states (or SSE `modelStatus`) |
 | Swap banner (paused) | SSE `pauseChanged` — REST cannot distinguish paused from idle |
 | Swap banner (unreachable) | connection failure, explicit |
@@ -75,6 +78,8 @@ Cancellation of in-flight requests is **not** in the design (see
 | Model chips (which, loaded/starting) | `/v1/models` inventory + `status.value`; starting state via `/running`/SSE |
 | ComfyUI light + queue dots | `:8188` port / `/system_stats`; `/queue` depth |
 | Last-job line | `/api/jobs` + `/api/jobs/{id}` workflow — labeled "last used" |
+| Cancel button (while a job runs) | current job id from `/api/jobs` → `POST /api/jobs/{id}/cancel` |
+| Free-VRAM button | `POST /free {"unload_models": true, "free_memory": true}` |
 | ComfyUI start/stop/restart feedback | locally-initiated pending action, then port/state; stop envelope is typed (`port_not_listening`, `unverified_process`) |
 | Version footer | `/api/version` |
 
@@ -91,6 +96,8 @@ Cancellation of in-flight requests is **not** in the design (see
 - Deeper detail layers (activity table, log view) are deliberately not
   designed yet — the layering leaves room; design them when needed, not in
   Phase B.
-- The tray icon must still expose the `Menu` property (GNOME drops items
-  without it) and the panel opens on `Activate` — the GNOME single-vs-double
-  click question remains open (`docs/open/panel/tray-activation-gnome.md`).
+- Activation is **double-click on GNOME** (decided: no D-Bus menu server —
+  single-click is dead there by the host's rule). The item must still expose a
+  `Menu` property (GNOME's host drops items without it), served as a minimal
+  empty menu. On COSMIC the same adapter may get direct single-click
+  activation (pending the session check, `docs/open/desktop/tray-cosmic.md`).

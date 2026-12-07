@@ -158,19 +158,26 @@ task, in `task/`, each with objective, steps, acceptance, revert).
   plain Adw window renders there (tray rendering is already verified; window
   rendering is assumed).
 
-**Decisions needed from the user (each closes a `docs/open/` file):**
+**Decisions (resolved with the user, closing their `docs/open/` files):**
 
-1. Refresh strategy — SSE vs polling, and the tray's cadence while the panel
-   is closed (`docs/open/panel/refresh-strategy.md`). This also settles the
-   card-room source: swap's `/api/performance` (stale while idle) vs
-   ComfyUI's always-fresh `vram_free` vs both.
-2. GNOME tray activation — minimal D-Bus menu vs double-click-only
-   (`docs/open/panel/tray-activation-gnome.md`). Decides whether `tray.py`
-   ships a dbusmenu server.
-3. Cancel-job button — the design omits it; confirm "not wanted" and close
-   (`docs/open/panel/cancel-job-button.md`).
-4. Parser unit tests as specified above — confirm the practice is wanted,
-   or fall back to live-verification-only.
+1. Refresh strategy: **SSE primary** for swap state — one persistent
+   `/api/events` connection (the paused banner is possible only through it),
+   REST polling as reconnect backfill. Card gauge = **freshest of the two**
+   device-wide readings (swap `/api/performance`, ComfyUI `vram_free`); stale
+   only when both are blind. ComfyUI polling: 1 s while the panel is open,
+   5 s while closed.
+2. GNOME tray activation: **double-click only** — no D-Bus menu server. The
+   `Menu` property is still exposed (as a minimal empty menu) because GNOME's
+   host drops items without it.
+3. Cancel-current-job: **in scope** — `CancelJob(id)` added to the contract.
+4. Manual Free-VRAM button: **in scope** — `Free()` added to the contract
+   (`POST /free`).
+5. Parser unit tests: **confirmed** as written in Test practice.
+
+**Verification results:** the assumptions were checked live and hold —
+recorded in the Stage 1–3 task files (SSE replay shape, environment caveats).
+swap was down at check time (the persistent-start open item occurring in
+practice) and is running again on `:8080`.
 
 ### Stage 1 — contract + UI against the mock
 
@@ -193,10 +200,11 @@ executed; tray icon renders with the `Menu` property present.
 
 ### Stage 2 — swap backend
 
-- `providers/swap.py`: per the Stage-0 refresh decision — REST polling
+- `providers/swap.py`: SSE `/api/events` as primary — the on-connect replay is
+  a full snapshot and `pauseChanged` is the only paused surface; REST polling
   (`/running`, `/v1/models`, `/api/performance`, `/api/version`, activity for
-  errors) or SSE (`/api/events`) with polling fallback. Parses into
-  `SwapSnapshot` at the boundary; discards unused fields immediately.
+  errors) as reconnect backfill. Parses into `SwapSnapshot` at the boundary;
+  discards unused fields immediately.
 - `executors/swap.py`: the six swap intents as direct HTTP calls
   (`capabilities.md` → llama-swap capabilities table names each endpoint;
   preload = `GET /props?model=<id>` — ignore the child's 404 body).
@@ -210,11 +218,14 @@ the last error, never "all good"; stale card readings dim.
 ### Stage 3 — ComfyUI backend
 
 - `providers/comfy.py`: poll `:8188` — port/`/system_stats` (running light,
-  `vram_free`), `/queue` (depth dots), `/api/jobs` (current + last job, honest
-  labeling). 1 Hz is free (measured); cadence per the Stage-0 decision.
+  `vram_free`), `/queue` (depth dots), `/api/jobs` (current id, last job,
+  honest labeling). 1 Hz is free (measured); 1 s while the panel is open,
+  5 s closed.
 - `executors/comfy.py`: start = detached spawn of `~/.local/bin/comfyui` with
   captured log; stop = venv comfy-cli `comfy stop --port 8188` (typed envelope
-  surfaced to the UI); restart = stop + start. Pending-action window
+  surfaced to the UI); restart = stop + start; cancel =
+  `POST /api/jobs/{id}/cancel`; free = `POST /free` (both per the contract,
+  `specs/ui-design.md` → Intents). Pending-action window
   ("starting…", ~9–12 s) flows through snapshots.
 
 **Acceptance:** against the live ComfyUI — start/stop/restart work end-to-end

@@ -60,6 +60,8 @@ say *who* failed (`ls` §Error states).
 | Queue state | `GET /queue` | `queue_running` + `queue_pending` — busy/idle and depth. The running entry carries its whole workflow, so the requested checkpoint is visible while it executes | Core | `cf` §Display payloads |
 | Current / last job | `GET /api/jobs`, `GET /api/jobs/{id}` | Job status (`in_progress`/`completed`), timings, and the recorded workflow — the **only** place a checkpoint name ever appears. Must be labeled *"last job used X"*, never *"X is loaded"* | Core | `cf` §Display payloads |
 | Progress nudge | `GET /ws` (observer) | Only `status` broadcasts (queue depth) — progress and previews go to the submitting client's socket. Polling is sufficient: 1 Hz on the three endpoints above costs ~2 ms/s of one core, ~1.6 KB/s | Optional | `cf` §Display payloads |
+| Cancel current job | `POST /api/jobs/{id}/cancel` | Cancels ComfyUI's running job; id from `GET /api/jobs`. Source-verified, live behavior not surveyed | Core (button, in-contract decision) | `cf` §Exclusions note |
+| Free VRAM | `POST /free {"unload_models": true, "free_memory": true}` | Flags consumed at the worker's idle loop top; async release (latency unmeasured, `docs/open/inference/oom-guard.md`) | Core (button, in-contract decision) | `cf` §Critical findings |
 | Link out | `http://127.0.0.1:8188` | ComfyUI's full UI is available whenever it runs (the frontend ships with the server; "headless" just means nobody has the tab open) | Optional (link) | `cf` §Display payloads |
 
 ComfyUI errors are bare `404`s with no body — no JSON envelope (`cf` §Error shape).

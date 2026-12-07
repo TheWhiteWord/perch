@@ -257,9 +257,8 @@ Polling is free; no subscription is needed on cost grounds.
   rejected: shadow state (zero-owned-truth directive).
 - **`/object_info`, `/history`, `/settings`, `/features`, `/embeddings`, `/models*`** —
   excluded from the panel: node schemas, UI config, disk inventory; not state.
-- **Cancel-current-job button** — `POST /api/jobs/{id}/cancel` exists (source-verified,
-  source-verified) but no decision asks for it; not surveyed further, not proposed
-  (see `docs/open/panel/cancel-job-button.md`).
+- **`POST /api/jobs/{id}/cancel`** — source-verified only, live behavior not
+  surveyed; in perch's contract by decision (`specs/ui-design.md` → Intents).
 - **No tests added** — research task; transcripts here are the durable record, raw captures
   in `/tmp` were deleted after write-up.
 
