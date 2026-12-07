@@ -285,6 +285,7 @@ Critical findings, deviations and issues by task. Append under the affected task
   "requires a model configured with mode=streaming"). Hermes voice mode therefore
   synthesizes per-sentence whole-file (same behavior class as the old wrapper).
   No phase-0 fix — the CPU models are fast enough that it wasn't missed.
+  **Superseded same day (see addendum below): streaming now works for pocket_tts.**
 - ⚠ **Profiles don't see central plugins**: each profile scans only its own
   `plugins/` dir — a central-dir plugin must be **symlinked into each profile**
   (established pattern: `tts-toolbox-stream`, `toolbox` were symlinks). `hermes -p X
@@ -300,6 +301,30 @@ Critical findings, deviations and issues by task. Append under the affected task
   artifacts in `tests/inference/audio/tts/t5-plugin-*.wav`.
 - Machine state: llama-swap started manually for the checks and left running (Task 6
   will stop/start it for the gate); GPU at baseline between checks.
+
+### Task 5 addendum — pocket_tts streaming enabled (2026-12-07, user)
+
+- **pocket_tts now launches with `--mode streaming`** in the swap config. The model spec
+  always declared `modes: [offline, streaming]` — the Task 5 note "streaming disabled"
+  was about our launch flags, not capability. A streaming-mode server **also still serves
+  the offline whole-file endpoint** (verified live on a scratch instance), so one swap
+  entry covers both.
+- **Streaming wire (verified live through swap):** `POST /v1/audio/speech` with
+  `stream_format: sse` → SSE `speech.audio.delta` events, base64 raw int16 mono PCM
+  24 kHz, `speech.audio.done {ttft_ms}` + `[DONE]`. **llama-swap proxies chunk-by-chunk,
+  no buffering**: 53 deltas, first at 0.43 s (cold), steady ~45 ms inter-chunk cadence,
+  TTFT 111 ms on a warm model. This answers the open question — streaming through swap
+  is the best experience and works.
+- **`swap-audio` plugin**: `PocketTTS` sets `streams_pcm = True` / `stream_sample_rate
+  = 24000` and overrides `stream()` to consume the SSE deltas. Hermes's
+  `resolve_streaming_provider` picks it up as `_PluginPCMStreamer` (verified) — CLI/TUI
+  voice mode, desktop read-aloud and gateway streaming audio all speak with ~0.1 s
+  first-word latency instead of whole-sentence waits. Whole-file `synthesize()` is
+  unchanged for the `text_to_speech` tool.
+- `Qwen3TTS` keeps `streams_pcm = False` (its swap entry is still offline-mode); flip
+  together with a `--mode streaming` in its swap cmd if ever wanted.
+- Revert: remove `--mode streaming` from the pocket_tts cmd; the plugin degrades
+  gracefully (stream 400 → per-sentence synthesize fallback).
 
 
 
