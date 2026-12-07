@@ -17,11 +17,14 @@ handoff that was cut short), so implementers do not have to parse its JS.
    card-room header (ring with "X.X of 16", thin usage bar, amber past 85%,
    "card reading stale" label when dimmed). Then state banners when present.
    Then two independent sections:
-   - **llama-swap:** indicator light, action icon-buttons (start/stop daemon,
-     pause/resume, unload-all, open swap UI), collapsed "Models" expander.
-   - **ComfyUI:** indicator light + queue dots, action icon-buttons
-     (start/stop/restart, cancel current job — shown only while a job runs,
-     free VRAM, open ComfyUI), collapsed "More" expander.
+   - **llama-swap:** indicator light; a power toggle — a single button
+     slightly larger than the rest, showing Start when the daemon is down
+     and Stop when it is running; then pause/resume, unload-all, open swap
+     UI; collapsed "Models" expander.
+   - **ComfyUI:** indicator light + queue dots; the same power-toggle
+     pattern (Start when stopped, Stop when running); then restart, cancel
+     current job — shown only while a job runs — free VRAM, open ComfyUI;
+     collapsed "More" expander.
 3. **Detail layers (expand = a decision).**
    - Models: per-model icon chips — loaded = green fill, starting = amber
      pulsing, idle = neutral, all dimmed when swap is down; click a chip =
@@ -49,7 +52,7 @@ handoff that was cut short), so implementers do not have to parse its JS.
 |---|---|---|
 | Normal | neutral arc, some VRAM | both sections green; loaded chips lit |
 | Preloading | neutral arc | starting chip pulses amber |
-| Swap down | red arc | red "swap unreachable" banner; swap actions disabled **except Start**; section dimmed; ComfyUI unaffected |
+| Swap down | red arc | red "swap unreachable" banner; every swap action disabled except the power toggle, which shows Start; section dimmed; ComfyUI unaffected |
 | Paused | amber arc | amber "inference stopped" banner; resume button offered |
 | Model crashed | amber arc | amber error line ("X failed to start") + logs link; chips empty — never "all good" |
 | Render running | neutral arc, high | ComfyUI light busy-pulses; queue dots = pending depth; swap section unaffected |
@@ -61,9 +64,10 @@ handoff that was cut short), so implementers do not have to parse its JS.
 `ComfyRestart()` · `OpenComfyUi()` · `CancelJob(id)` · `Free()`
 
 Plus two pure-UI toggles (Models / More expansion) that emit nothing.
-`SwapStart`/`SwapStop` are daemon lifecycle (spawn / kill — no endpoint
-exists; see the contract mapping); `ComfyStart` shows when stopped,
-restart/stop when running. `CancelJob` cancels ComfyUI's current job (id from
+Each section's **power toggle** is the single UI home of its lifecycle pair —
+the same slightly-larger button shows Start when the server is down and Stop
+when it is running, emitting the matching intent. `CancelJob` cancels
+ComfyUI's current job (id from
 `/api/jobs`); its button appears only while a job is running. `Free` is the
 manual VRAM-release button (`POST /free {unload_models, free_memory}`).
 Swap-side in-flight cancellation (`POST /api/inflight/{id}/cancel`) is not in

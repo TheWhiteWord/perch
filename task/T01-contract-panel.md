@@ -35,6 +35,9 @@ renderable, no networking. The tray comes in T02.
    `section_swap.py`, `section_comfy.py`, `chips.py` per the design; real
    7-model inventory with per-type symbolic icons; use `widget.add_css_class`
    (the `get_style_context().add_class` form is deprecated since GTK 4.10).
+   Each section carries the **power toggle** — one button slightly larger
+   than the icon-buttons, Start when the server is down, Stop when it is
+   running, emitting the matching lifecycle intent.
 5. `perch/app.py` + `perch/__main__.py` — Gtk.Application wiring, mock provider
    only; intents are received and logged, never executed.
 6. Start `docs/app.md` (Doc practice): run command, architecture so far,
