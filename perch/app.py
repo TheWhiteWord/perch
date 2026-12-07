@@ -69,7 +69,7 @@ class PerchApp(Adw.Application):
             display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
 
-        self._panel = Panel(self._on_intent)
+        self._panel = Panel(self._on_intent, self._shrink_to_content)
         close = Gtk.Button()
         close.add_css_class("panel-close")
         close.add_css_class("flat")
@@ -127,6 +127,23 @@ class PerchApp(Adw.Application):
             self._panel.update(snap)
         if self._tray is not None:
             self._tray.update(snap)
+        # content may have shrunk (banners gone) — GTK windows never
+        # shrink on their own once the WM has confirmed a size
+        self._shrink_to_content()
+
+    def _shrink_to_content(self) -> None:
+        """GTK4 windows keep the size the WM confirmed; growing is
+        automatic, shrinking is not. After content changes, size the
+        window back down to the panel's natural height."""
+        window, panel = self._window, self._panel
+        if window is None or panel is None or not window.get_visible():
+            return
+        width = panel.get_width()
+        if width <= 1:
+            width = -1
+        _mi, natural, _, _ = panel.measure(Gtk.Orientation.VERTICAL, width)
+        if natural and window.get_height() - natural > 1:
+            window.set_default_size(_WINDOW_WIDTH, natural)
 
     def _on_intent(self, intent, enabled: bool) -> None:
         note = "" if enabled else " (disabled in this state)"

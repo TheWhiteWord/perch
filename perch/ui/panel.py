@@ -13,10 +13,11 @@ from perch.ui.section_swap import SwapSection
 
 
 class Panel(Gtk.Box):
-    def __init__(self, on_intent):
+    def __init__(self, on_intent, on_layout_change=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.add_css_class("panel")
         self._on_intent = on_intent
+        self._on_layout_change = on_layout_change
         self._card = CardRoom()
         self.append(self._card)
         self._banners = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -25,6 +26,27 @@ class Panel(Gtk.Box):
         self.append(self._swap)
         self._comfy = ComfySection(on_intent)
         self.append(self._comfy)
+        if on_layout_change is not None:
+            # expander animations change the content height; notify at
+            # animation end (child-revealed flips when fully shown/hidden)
+            def on_revealed(revealer, _pspec):
+                on_layout_change()
+            for revealer in self._revealers():
+                revealer.connect("notify::child-revealed", on_revealed)
+
+    def _revealers(self):
+        found = []
+
+        def walk(widget):
+            if isinstance(widget, Gtk.Revealer):
+                found.append(widget)
+            child = widget.get_first_child()
+            while child is not None:
+                walk(child)
+                child = child.get_next_sibling()
+
+        walk(self)
+        return found
 
     def update(self, snap: state.Snapshot) -> None:
         # "active work" for the card-room color: a render in progress or a

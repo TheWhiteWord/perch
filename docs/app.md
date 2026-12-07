@@ -23,12 +23,15 @@ a `libstdc++` that breaks typelib loading; the user's session is unaffected.
 The panel is a popover-shaped shell: an undecorated window whose background
 is transparent, with the panel drawn as a rounded translucent card
 (background at 85% — the desktop shows through slightly). The app name is
-not shown; a floating close X sits top-right inside the card. The shell
-opens under the top bar at the right edge of the primary monitor, next to
-the tray icon that summons it (placed via an XMoveWindow configure
-request — GNOME's WM ignores the spec positioning message; on Wayland
-the compositor decides). Closing the panel hides it — the app keeps
-running from the tray.
+not shown; a floating close X sits top-right inside the card. The window's
+height follows the panel's content — banners and expanders grow it, and
+`app.py` shrinks it back after content changes (GTK4 windows keep the
+size the WM confirmed: growing is automatic, shrinking is not). The
+shell opens under the top bar at the right edge of the primary monitor,
+next to the tray icon that summons it (placed via an XMoveWindow
+configure request — GNOME's WM ignores the spec positioning message; on
+Wayland the compositor decides). Closing the panel hides it — the app
+keeps running from the tray.
 
 ## Tray
 
