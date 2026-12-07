@@ -135,6 +135,13 @@ class PerchApp(Adw.Application):
         # pre-map position claim: runs between X-window creation and
         # the first map — mutter then skips its own placement
         window.connect("realize", self._on_window_realize)
+        # drag anywhere on the card to move the window — a native WM
+        # move via Gdk.Toplevel.begin_move (mutter's own drag, smooth).
+        # The position is per-open only: it is never persisted, and the
+        # realize hook re-claims the default top-right on every reopen.
+        drag = Gtk.GestureDrag()
+        drag.connect("drag-begin", self._on_drag_begin)
+        self._panel.add_controller(drag)
         self._window = window
         # --hidden (the autostart observer): only the tray ring comes
         # up — the panel is summoned by double-click like anywhere
@@ -158,6 +165,22 @@ class PerchApp(Adw.Application):
         _x11_move(surface.get_xid(),
                   geo.x + geo.width - width - _EDGE_MARGIN,
                   geo.y + _TOP_BAR_H)
+
+    def _on_drag_begin(self, gesture, start_x: float, start_y: float) -> None:
+        window = self._window
+        if window is None:
+            return
+        # the user owns the position from here: stop the retry loop so
+        # it does not yank the window back mid-drag
+        self._position_attempts = _POSITION_ATTEMPTS + 1
+        coords = self._panel.translate_coordinates(window, start_x, start_y)
+        surface = window.get_surface()
+        if coords is None or surface is None:
+            return
+        surface.begin_move(
+            gesture.get_current_event_device(), gesture.get_current_button(),
+            coords[0], coords[1], gesture.get_current_event_time(),
+        )
 
     def _schedule_top_right(self) -> None:
         self._position_attempts = 0

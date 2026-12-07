@@ -65,7 +65,14 @@ placement and the panel first appears in place. A ~100 ms retry loop
 re-issues the move for ~1.5 s after every present as the safety net
 (the WM can reposition despite the claim, and the width settles only
 after the first layout; GNOME's WM also ignores the spec positioning
-message; on Wayland the compositor decides). Closing
+message; on Wayland the compositor decides). **Dragging**: grab any
+non-button part of the card and move it — a `Gtk.GestureDrag` on the
+panel starts the WM's own interactive move (`Gdk.Toplevel.begin_move`,
+so the drag itself is native and smooth), and it cancels the
+positioning retries so the window is not yanked back mid-drag. The
+position is per-open only: nothing persists it, and every reopen
+claims the default top-right again.
+Closing
 the panel hides it — the app keeps running from the tray; the tray's
 right-click menu quits it (perch only — services keep running).
 
