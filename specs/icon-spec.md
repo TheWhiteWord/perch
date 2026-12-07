@@ -54,10 +54,9 @@ lights over words, libadwaita light/dark tokens, disabled actions dim to
 | `perch-pause-symbolic` | `media-playback-pause` | Stop all inference (swap pause) | |
 | `perch-unload-all-symbolic` | `edit-clear-all` | Unload every model (also kills the embedding model) | destructive-ish; eraser/clear-family reads well |
 | `perch-free-symbolic` | `edit-clear` | Free VRAM (ComfyUI memory release) | distinct from unload-all but same family |
-| `perch-open-external-symbolic` | `window-new` | Open the service's web UI (swap footer link + both "open UI" buttons) | |
+| `perch-open-external-symbolic` | `window-new` | Open the service's web UI (both "open UI" buttons) | |
 | `perch-restart-symbolic` | `view-refresh` | Restart ComfyUI | |
 | `perch-cancel-symbolic` | `process-stop` | Cancel the current render job (ComfyUI; visible only while a job runs) | X-in-circle reads better than a bare square |
-| `perch-logs-symbolic` | `utilities-terminal` | Toggle the logs disclosure (both sections; fixed icon, open or closed) | |
 | `perch-expand-symbolic` | `pan-down` | Expander collapsed (Models, More) | chevron pointing down |
 | `perch-collapse-symbolic` | `pan-up` | Expander open | same chevron, flipped |
 | `perch-close-symbolic` | `window-close` | The panel's floating close X (top-right, rendered ~24 px) | must be crisper/larger-friendly than the 16-grid action set |
@@ -76,13 +75,14 @@ Chip states are color-coded by the app (loaded = green fill, loading =
 amber pulse, idle = neutral, all dimmed when the server is down) — the
 glyph itself never changes; deliver one glyph per type.
 
-### Banners (rendered ~13 px, inline before the banner text)
+### Banners and in-section notices (rendered ~13 px, inline before the text)
 
 | Icon (new key) | Currently | Meaning |
 |---|---|---|
 | `perch-unreachable-symbolic` | `network-offline` | "swap unreachable" — red banner |
 | `perch-paused-banner-symbolic` | reuses `media-playback-pause` | "inference stopped" — amber banner (may reuse the pause glyph or get its own) |
-| `perch-warning-symbolic` | `dialog-warning` | the crash line ("X failed to start") — amber banner |
+| `perch-warning-symbolic` | `dialog-warning` | the crash line ("X failed to start") and the comfy live-but-broken notice — amber |
+| `perch-terminal-symbolic` | `utilities-terminal` | the comfy failed-start notice — amber, its trailing "start log" link opens the captured start log (the only log surface in the panel) |
 
 ## Beyond the panel (same commission, different format)
 
@@ -110,9 +110,10 @@ env -u LD_LIBRARY_PATH /usr/bin/python3 -m perch
 (plain `/usr/bin/python3 -m perch` in a normal terminal). The mock
 provider cycles all six states every 4 s; pin one with
 `PERCH_MOCK_STATE=<state>` — valid: `normal`, `preloading`, `down`,
-`paused`, `crash`, `render`, `comfy-starting`. Expand Models / More /
-both logs toggles to see every surface; hover any button for its
-tooltip.
+`paused`, `crash`, `render`, `comfy-starting` (the pending-start
+window), `comfy-start-failed` (the failed-start notice and its
+"start log" link). Expand Models / More to see every surface; hover any
+button for its tooltip.
 
 ## Plug-in procedure (on delivery)
 
@@ -122,4 +123,4 @@ tooltip.
    `perch-*` keys — no layout, logic, or contract changes.
 3. Restart the app; every state is re-verified with the standard
    regression check (every visible button must carry an icon in all
-   seven mock states).
+   eight mock states).
