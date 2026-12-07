@@ -3,7 +3,7 @@ independent sections (swap down never blanks ComfyUI and vice versa)."""
 
 from __future__ import annotations
 
-from gi.repository import Gtk
+from gi.repository import GLib, Gtk
 
 from perch import intents, state
 from perch.ui.banners import banner
@@ -27,12 +27,29 @@ class Panel(Gtk.Box):
         self._comfy = ComfySection(on_intent)
         self.append(self._comfy)
         if on_layout_change is not None:
-            # expander animations change the content height; notify at
-            # animation end (child-revealed flips when fully shown/hidden)
-            def on_revealed(revealer, _pspec):
-                on_layout_change()
+            # expander toggles change the content height; notify at toggle
+            # start and follow the animation frame by frame, so the shell
+            # sizes the window in step instead of one jump at the end
+            self._ticking = False
             for revealer in self._revealers():
-                revealer.connect("notify::child-revealed", on_revealed)
+                revealer.connect("notify::reveal-child", self._on_reveal_started)
+
+    def _on_reveal_started(self, _revealer, _pspec) -> None:
+        if self._on_layout_change is not None:
+            self._on_layout_change()
+        if not self._ticking:
+            self._ticking = True
+            self.add_tick_callback(self._tick)
+
+    def _tick(self, _widget, _frame_clock) -> bool:
+        if self._on_layout_change is not None:
+            self._on_layout_change()
+        if all(
+            r.get_reveal_child() == r.get_child_revealed() for r in self._revealers()
+        ):
+            self._ticking = False
+            return GLib.SOURCE_REMOVE
+        return GLib.SOURCE_CONTINUE
 
     def _revealers(self):
         found = []
