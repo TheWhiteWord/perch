@@ -13,6 +13,6 @@ lives in its own file under `open/`.
 | `open/` | Unresolved items, one file each, by category (see `open/README.md`) |
 | `audio.cpp/` | Upstream per-model docs for the audio.cpp models (setup-time reading) |
 
-The UI specialist's distilled inventory is `research/capabilities.md` (kept in
-`research/` — it is the task-facing deliverable). Engineering rules that govern
-all code: `specs/directives.md`.
+The UI specialist's task file is `specs/ui-specialist-task.md` (scope, contract,
+deliverables); their distilled inventory is `research/capabilities.md`. Engineering
+rules that govern all code: `specs/directives.md`.
