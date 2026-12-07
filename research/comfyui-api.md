@@ -1,0 +1,278 @@
+# ComfyUI — display + lifecycle (live survey)
+
+**Target:** ComfyUI **0.34.2** (Easy-Install portable, `/media/theww/AI/ComfyUI-Easy-Install/ComfyUI`),
+served on `127.0.0.1:8188` by the user's launcher `~/.local/bin/comfyui` (embedded python,
+`main.py --preview-method auto --fast-disk`). Stop tool: comfy-cli **1.16.0** from the comfy-mcp
+venv (`/home/davide/.local/share/comfy-mcp/bin/comfy`, `VIRTUAL_ENV` set to that venv).
+**Everything below was executed against a live instance on 2026-12-06** unless marked
+*documented* or *source-verified*. Route inventory taken from the installed 0.34.2 source
+(`server.py` — 27 routes; `app/` — settings/users/`/experiment/models*`), then each candidate
+was called live.
+
+Survey method matched the decided perch mechanism: instance started detached exactly as the
+panel's start button will spawn it, stopped with `comfy stop --port 8188`. GPU was idle before
+(553 MiB) and after (496 MiB) the survey.
+
+---
+
+## Critical findings and deviations
+
+1. **Nothing reports the loaded checkpoint** (critical unknown 1 → **no**). With a real SDXL
+   checkpoint resident in VRAM (~7.0 GiB delta, confirmed by `nvidia-smi`), no state endpoint
+   names it or flags "a checkpoint is loaded": `/system_stats` is memory-only, `/queue` and
+   `/api/jobs` are empty once the job finishes, `/models*` is disk inventory. The only place a
+   checkpoint name appears is **inside job records** (`/api/jobs`, `/history`) — the workflow
+   the job *requested*. Derivable, honestly labeled: "last job used X" + the `vram_free` delta.
+   Building residency tracking in perch = **rejected** (shadow state, directive: zero owned truth).
+2. **`torch_vram_free` is a red herring on this box.** With the cudaMallocAsync backend,
+   torch's own pool is tiny (`torch_vram_total` 33.5 MB): idle `torch_vram_free` 25.0 MB, and
+   **with SDXL loaded it is 13.6 MB** — it does not move meaningfully when a checkpoint loads.
+   The honest "is something big held" number is the **`vram_free` device delta**
+   (15.86 GiB idle → 8.86 GiB loaded; and unlike swap's nvidia-smi monitor it never pauses).
+3. **`comfy stop --port 8188` is the uniform stop** (critical unknown 2 → **yes**). It killed
+   this survey's manually-launched, CLI-untracked instance (`"untracked": true`, exit 0),
+   released the GPU, and behaves cleanly when the port is quiet (`port_not_listening`,
+   exit 1). Its identity-proof is real: a scratch non-ComfyUI server on `:8188` was **refused**
+   with a precise error and left alive. Restart = stop + start, verified end-to-end.
+4. **A stop leaves no trace in the captured log.** SIGTERM shutdown produces no log lines —
+   the log ends at the last prompt execution. A panel cannot show "why is it down" from
+   ComfyUI's own output; there is also no `/health` route (source-verified). Liveness =
+   port check or `GET /system_stats` (both flip within ~8 ms of each other).
+5. **WS progress is private; broadcasts are queue-only.** A passive `/ws` observer (perch's
+   only possible role — perch never submits prompts) receives only `status` broadcasts
+   (`queue_remaining`); `progress_state` and preview images are addressed to the *submitting*
+   client's socket (`comfy_execution/progress.py` passes `server_instance.client_id`).
+   Observed live: a full 1-step render produced 4 `status` events and zero progress events
+   on the observer socket. **Polling is sufficient; the WS adds only a free "queue changed"
+   nudge.**
+6. **Scope deviations (recorded, deliberate):** §B's OOM-guard pre/post and manual-`/free`
+   rows were **not re-tested** — the same section marks `POST /free` and OOM coordination out
+   of scope; the pre-guard questions were already answered live in T1
+   (`research/llama-swap-api.md`); the `/free` async-release latency stays in
+   `research/README.md` → unverified, deferred to the OOM-coordination task. The desktop
+   window (`run_comfyui_desktop.sh --remote`) was phase-0-verified (view-only) and was not
+   re-opened.
+
+---
+
+## Lifecycle — live transcripts
+
+### Start (decided mechanism, executed as perch will)
+
+```
+setsid ~/.local/bin/comfyui > log 2>&1 < /dev/null &     # detached, output captured
+spawn -> TCP port 8188 open : +12.14 s (cold) / +8.74 s (second start)
+port open -> first 200 GET /system_stats : +8 ms         # same instant, effectively
+process survives the spawning shell                       # verified (found by a later, unrelated shell)
+log: 163 lines at startup, incl. ComfyUI-Manager remote-cache fetches
+     (startup touches the network; last line: "To see the GUI go to: http://127.0.0.1:8188")
+```
+
+**Panel verdict:** start = spawn detached + poll `:8188` (port or `/system_stats`, equivalent);
+expect ~9–12 s to ready. Log capture works and is the only "why did it fail to start" surface
+(e.g. a bad model path would appear here, unverified — no failure start was forced).
+
+### Stop — venv comfy-cli 1.16.0, `comfy stop --port 8188`
+
+```
+--dry-run (live, untracked instance):
+  exit 0; envelope: {ok:true, stopped:false, dry_run:true, verified:true, untracked:true,
+                    pid:6494, cmdline:[python, main.py, --preview-method, auto, --fast-disk],
+                    cwd:"/mnt/AI/ComfyUI-Easy-Install/ComfyUI"}
+  stderr text: "Would stop ComfyUI on port 8188 (pid=6494)"
+  instance untouched (still 200)
+
+real stop (same live, untracked instance):
+  exit 0; envelope: {ok:true, stopped:true, pid:6494, port:8188, untracked:true}
+  stderr text: "ComfyUI on port 8188 is stopped. (pid=6494)"
+  port closed, process gone, GPU released (7.5 GiB used -> 0.46 GiB)
+
+stop while port quiet:
+  exit 1; {ok:false, error:{code:"port_not_listening",
+            message:"Nothing is listening on port 8188.",
+            hint:"check the port, or run `comfy stop` …"}}
+
+plain `comfy stop` (no --port, nothing CLI-tracked):
+  exit 1; {ok:false, error:{code:"no_background_server",
+            message:"No ComfyUI is running in the background."}}   # only stops CLI-tracked
+
+identity proof (scratch `python3 -m http.server 8188`):
+  exit 1; {ok:false, error:{code:"unverified_process",
+            message:"Refusing to stop pid 7896 on port 8188: it cannot be identified as
+                     ComfyUI (the process holding the port is not a python `main.py` command line).",
+            details:{pid, cmdline, cwd, reason, http:"not_probed"}}}
+  scratch server left ALIVE
+```
+
+**Panel verdict:** the CLI emits a machine-parseable envelope on stdout **and** a human line on
+stderr — the panel can consume either. "Already stopped" and "not ComfyUI on the port" are
+distinct, typed errors; the button never needs to guess. Restart = stop + start, verified as a
+sequence (second start ready in 8.7 s).
+
+---
+
+## Display payloads — live transcripts (ComfyUI 0.34.2, `:8188`)
+
+### `GET /system_stats` — 200; the state row
+
+```json
+{"system": {"os":"linux", "ram_total":33521549312, "ram_free":24577732608,
+  "comfyui_version":"0.34.2", "required_frontend_version":"1.49.6",
+  "python_version":"3.12.3 …", "pytorch_version":"2.10.0+cu130",
+  "embedded_python":false, "deploy_environment":"local-git",
+  "argv":["main.py","--preview-method","auto","--fast-disk"]},
+ "devices":[{"name":"cuda:0 NVIDIA GeForce RTX 4070 Ti SUPER : cudaMallocAsync",
+  "type":"cuda", "index":0,
+  "vram_total":16710500352, "vram_free":15861678080,          /* idle */
+  "torch_vram_total":33554432, "torch_vram_free":25034752}]}
+```
+
+- Idle → after loading SDXL/JuggernautXL (6.6 GiB file, weights ~7.0 GiB staged):
+  `vram_free` **15.86 → 8.86 GiB**; `torch_vram_free` 25.0 MB → 13.6 MB (see finding 2).
+- `vram_free` is **device-wide** (includes every other process, like swap's nvidia-smi
+  monitor) but is always fresh — ComfyUI computes it per request; no idle pause.
+- `argv` echoes the launcher's flags; `deploy_environment: "local-git"` — enough to
+  identity-proof an install in a header if ever needed.
+- 1104 B, 1.4 ms median. **Panel verdict: core** (running-light + honest card-room read).
+
+### `GET /queue` — 200; `{"queue_running":[], "queue_pending":[]}` when idle
+
+Running entry (captured mid-job, trimmed): `[priority, prompt_id, <full prompt graph>,
+{"client_id":…, "create_time":…}, [output_node_ids]]` — the running job carries its **entire
+workflow**, so the requested `ckpt_name` is visible while it executes. 42 B idle, 0.3 ms.
+**Panel verdict: core** — busy/idle + depth.
+
+### `GET /api/jobs` (list) and `GET /api/jobs/{id}` — 200; the current/recent-job row
+
+```json
+{"jobs":[{"id":"cf89a1d7-…", "status":"in_progress", "priority":0, "create_time":1796660360624,
+  "outputs_count":0, "previewable_outputs_count":0}],
+ "pagination":{"offset":0,"limit":null,"total":1,"has_more":false}}
+```
+After completion, `/api/jobs/{id}` adds `execution_start_time`/`execution_end_time` (4.95 s
+run), `outputs` (temp png), `execution_status.messages`
+(`execution_start`/`execution_cached`/`execution_success`), and the **full workflow** under
+`workflow.prompt` — the only durable home of "which checkpoint did the last render use".
+Unknown id → `404 {"error":"Job not found"}`. Statuses seen: `in_progress`, `completed`.
+**Panel verdict: relevant** — one small call gives current job + last job's checkpoint name.
+
+### Inventory — `GET /models`, `/models/{folder}`, `/experiment/models`, `/experiment/models/{folder}`
+
+- `/models` → 56 folder names (checkpoints, loras, vae, …, many custom-node folders).
+- `/models/checkpoints` → `["SDXL/JuggernautXL.safetensors"]` (names only; 33 B).
+- `/experiment/models/checkpoints` → adds `pathIndex`, `modified`, `created`,
+  `size: 7105350536` (disk metadata; 141 B).
+- Neither carries load state (verified with the checkpoint resident — no flag, no marker).
+**Panel verdict: noise for a panel** (perch is not a model browser; disk size is not panel truth).
+
+### `GET /object_info` — 200, **3.92 MB, 0.21 s** (node schema for the whole graph)
+**Panel verdict: noise.**
+
+### `GET /history`, `GET /history/{prompt_id}` — 200; `{}` when empty
+Per-prompt: the full prompt graph + outputs + status — same checkpoint-name information as
+the jobs API, older shape. **Panel verdict: noise** (redundant with `/api/jobs`).
+
+### `GET /features` — 200; server capability flags
+`{"supports_preview_metadata":true, "max_upload_size":104857600, …}` — API-frontend contract,
+not state. **Panel verdict: noise.** Same for `/settings` (10.5 KB of UI palettes) and
+`/embeddings` (`[]`).
+
+### `GET /ws` — observer role verified live
+
+Connect (with or without `clientId`) → immediate `status` broadcast:
+`{"type":"status","data":{"status":{"exec_info":{"queue_remaining":0}},"sid":…}}`.
+During a full render on another client's prompt: **only `status` broadcasts**
+(queue_remaining 0→1→0). Progress/node events go to the submitting socket only.
+**Panel verdict: optional nudge only; polling is sufficient** (see costs below).
+
+### Error shape
+Unknown path → `404`, empty body (no JSON error envelope — unlike llama-swap's typed errors).
+
+---
+
+## Critical unknown 1 — full transcript (can ComfyUI say which checkpoint it holds?)
+
+Method: submitted a real 1-step, 64×64 SDXL prompt (`POST /prompt` → 200
+`{"prompt_id":"cf89a1d7-…","number":0,"node_errors":{}}`); checkpoint genuinely loaded
+(`vram_free` 15.86 → 8.86 GiB; `nvidia-smi` 7.5 GiB; log: "Model SDXL prepared for dynamic
+VRAM loading. 4896MB Staged."). Then grepped every introspection endpoint for the
+checkpoint name:
+
+| Endpoint | Names the checkpoint? |
+|---|---|
+| `GET /system_stats` | no (memory only) |
+| `GET /queue` (after job done) | no (empty) |
+| `GET /api/jobs` list | no (status/timing only) |
+| `GET /api/jobs/{id}` / `GET /history/{id}` | **yes — inside the recorded workflow** (requested, not residency) |
+| `GET /models/checkpoints`, `/experiment/models/checkpoints` | disk listing only |
+| `GET /features`, `/settings`, `/embeddings` | no |
+
+**Answer: no.** Residency is invisible; the panel's honest promise is *memory held* +
+*last job's checkpoint* (labeled "last used", since an older model can still be resident
+alongside a newer job's).
+
+## Critical unknown 2 — `comfy stop --port` coverage
+
+Yes: killed the **manually-launched** (untracked) instance; by the CLI's own port-holder
+lookup this covers perch-, agent- and user-started sessions alike (one mechanism, one
+identity-proof). Quiet port → `port_not_listening` (exit 1). Refusal for non-ComfyUI holders
+verified. Transcripts above.
+
+## Critical unknown 3 — polling cost (20 sequential calls each)
+
+| Endpoint | Payload (idle) | Median | Max |
+|---|---|---|---|
+| `GET /system_stats` | 1103 B | 1.4 ms | 1.8 ms |
+| `GET /queue` | 42 B | 0.3 ms | 0.4 ms |
+| `GET /api/jobs` | 465 B | 0.3 ms | 0.5 ms |
+
+A panel polling all three **every second costs ~2 ms/s of one CPU core and ~1.6 KB/s**.
+Polling is free; no subscription is needed on cost grounds.
+
+---
+
+## What a panel cannot show (ComfyUI side)
+
+- **Loaded checkpoint identity / residency list** — no endpoint exposes it (unknown 1).
+  "Last used" from job records is the ceiling, and it must be labeled as such.
+- **VRAM per model** — `vram_free` is device-wide; ComfyUI reports no per-model accounting
+  (same gap as llama-swap). Only the aggregate delta is honest.
+- **Why it stopped or died** — SIGTERM leaves no log trace (verified); no `/health`, no
+  crash surface. The panel can show running/not-running, not reasons. The captured start log
+  is the only diagnostic perch will ever hold.
+- **Progress for other clients' jobs** — WS progress is addressed to the submitting client;
+  an observer panel sees queue depth only (and can read `/api/jobs` for per-job state).
+- **"Starting" vs "ready"** — unlike swap's `state:"starting"`, ComfyUI presents no
+  intermediate state: the port simply is not listening until the server is up (~9–12 s
+  blank window). The panel should show "starting…" by its own spawn knowledge, which is
+  legitimate (it started it), or just "not running" if it didn't.
+
+## Exclusions and rejections
+
+- **`POST /free`, allocation contracts, OOM coordination** — out of scope per §B; `/free`
+  release latency remains unverified, deferred to the OOM-coordination task.
+- **Perch as MCP client / supervisor / keep-alive** — rejected in phase 0 (Task 4); nothing
+  here changes it: the three buttons map to one spawn and one CLI command.
+- **Residency tracking, "what's loaded" caching, per-model VRAM computation in perch** —
+  rejected: shadow state (zero-owned-truth directive).
+- **`/object_info`, `/history`, `/settings`, `/features`, `/embeddings`, `/models*`** —
+  excluded from the panel: node schemas, UI config, disk inventory; not state.
+- **Cancel-current-job button** — `POST /api/jobs/{id}/cancel` exists (source-verified,
+  phase-0 README) but no decision asks for it; not surveyed further, not proposed.
+- **No tests added** — research task; transcripts here are the durable record, raw captures
+  in `/tmp` were deleted after write-up.
+
+## Notes for the UI spec
+
+- **Row content:** running/not (port or `/system_stats` 200), card-room (`vram_free`),
+  current job + last-used checkpoint (`/api/jobs`), queue depth (`/queue`), "open UI" link
+  (`http://127.0.0.1:8188`, available whenever running — same server, phase-0 verified).
+- **Buttons:** start = detached spawn + ~10 s "starting…" window; stop/restart = one CLI call
+  with a typed envelope (`ok`, `stopped`, `untracked`, or `port_not_listening` /
+  `unverified_process` errors) — button feedback can be exact, not spinners.
+- **Refresh primitive:** 1 s polling of three tiny endpoints; optional `/ws` `status` events
+  as an interrupt source (connect without `clientId`; ignore everything but `status`).
+- **Error display:** distinguish connection-refused (not running) from HTTP errors (running
+  but broken) per the explicit-error-states directive; ComfyUI's bare 404s carry no JSON.
+- **Do not read `torch_vram_free`** for anything panel-facing on this box; use the
+  `vram_free` delta (finding 2).

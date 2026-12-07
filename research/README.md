@@ -35,6 +35,13 @@ second table may not be used as a design assumption.
 | Hermes plugin is in-process Python, not MCP | `~/.hermes/plugins/toolbox/__init__.py` `register(ctx)` |
 | Toolbox `COMFYUI_URL` defaults to `:8188`, bypassing swap | `app/config.py:35` |
 | comfy-mcp takes `COMFYUI_URL`/`_HOST`/`_PORT`, also defaults to `:8188` | `comfy_mcp/target.py:32` |
+| ComfyUI **cannot report which checkpoint it holds**: no state endpoint names a resident model (SDXL loaded, all introspection endpoints grepped); the name lives only inside job records' workflows (`/api/jobs`, `/history`) as "requested" | live survey, `research/comfyui-api.md` |
+| `vram_free` (device-wide, always fresh) is the honest ComfyUI memory number; `torch_vram_free` is a red herring under cudaMallocAsync (13.6 MB free even with SDXL resident) | live survey |
+| `comfy stop --port 8188` stops a manually-launched, CLI-untracked ComfyUI (envelope `stopped:true, untracked:true`, exit 0); quiet port → `port_not_listening` exit 1; non-ComfyUI port holder refused (`unverified_process`) and left alive | live survey, comfy-cli 1.16.0 |
+| ComfyUI start (detached launcher spawn): ready in 8.7–12.1 s; TCP port open and first `/system_stats` 200 land within ~8 ms; process survives the spawning shell; log capture works; SIGTERM stop leaves no log trace | live survey |
+| ComfyUI `/ws`: a passive observer receives only `status` broadcasts (queue depth); `progress_state`/previews are addressed to the submitting client's socket (`comfy_execution/progress.py`) | live survey + installed 0.34.2 source |
+| ComfyUI polling cost: `/system_stats` 1103 B @ 1.4 ms, `/queue` 42 B @ 0.3 ms, `/api/jobs` @ 0.3 ms — 1 s polling of all three is negligible | live survey |
+| ComfyUI has no `/health` route; liveness = port check or `/system_stats`; unknown paths return bare 404 (no JSON error body) | installed 0.34.2 source + live survey |
 
 ## Unverified — do not assume
 
@@ -44,7 +51,6 @@ second table may not be used as a design assumption.
 | `PUT /api/profiles/active` (no profiles exist in this config) | Only if profiles are ever adopted | Test then |
 | Top-bar icon reachable on GNOME 46/X11 | Whole product premise | Install extension, render one |
 | `/free` release latency when idle | Eviction timing | Call it, measure |
-| Can ComfyUI report *which* checkpoint it holds? | Panel showing names vs just memory | Test |
 
 ## Superseded
 
