@@ -52,8 +52,18 @@ only; identical snapshots are skipped, and it runs no timer of its own.
 - The app outlives its window (hide-on-close + `hold()`); SIGTERM is the
   stop path.
 
-The mock provider cycles the six render-matrix states every 4 s
-(`normal → preloading → down → paused → crash → render`). Forcing one:
+The app runs against the live services by default: the provider hub
+(`perch/provider_hub.py`) feeds the swap section from llama-swap on
+`:8080`; the ComfyUI section is fed a static mocked snapshot. The
+full six-state mock replaces the hub for UI work:
+
+```
+PERCH_PROVIDER=mock env -u LD_LIBRARY_PATH /usr/bin/python3 -m perch
+```
+
+In mock mode the provider cycles the six render-matrix states every
+4 s (`normal → preloading → down → paused → crash → render`). Forcing
+one:
 
 ```
 PERCH_MOCK_STATE=down env -u LD_LIBRARY_PATH /usr/bin/python3 -m perch
@@ -73,7 +83,7 @@ controls dim (~35%) and never hide.
 Three layers, one seam:
 
 ```
-providers (mock now, live adapters later)        ui/ (pure presentation)
+providers (live adapters) → provider_hub          ui/ (pure presentation)
         │                                                  ▲
         │  state.Snapshot (pushed, main thread)            │ state.Snapshot (read-only)
         ▼                                                  │ intents (emitted, typed)
@@ -86,8 +96,9 @@ providers (mock now, live adapters later)        ui/ (pure presentation)
 - `perch/intents.py` — the 14 typed user intents (the frozen contract).
   The UI emits; it never executes.
 - `perch/provider.py` — the snapshot-source interface (the seam).
-  `perch/provider_mock.py` — the mock; live providers (`providers/`)
-  replace it without touching UI code.
+  `perch/provider_hub.py` — the live composition; `perch/provider_mock.py`
+  — the mock. Either reaches the panel without touching UI code.
+- `perch/providers/` — live adapters, one per service.
 - `perch/ui/` — GTK/libadwaita views, imports only the three contract
   modules; no I/O, no URLs, no subprocesses.
 - `perch/app.py` — `Adw.Application`: wires provider → panel, receives
@@ -100,6 +111,8 @@ providers (mock now, live adapters later)        ui/ (pure presentation)
 | `state.py` | Snapshot/intent types — the data contract |
 | `intents.py` | The 14 typed user intents |
 | `provider.py` | Snapshot-source interface |
+| `provider_hub.py` | Live composition: swap section live, comfy mocked, card passthrough |
+| `providers/swap.py` | Live llama-swap adapter: SSE primary, REST backfill, performance poll |
 | `provider_mock.py` | Six-state cycling mock, `PERCH_MOCK_STATE` override |
 | `app.py` | Application lifecycle, provider→UI wiring, intent logging |
 | `tray.py` | SNI tray item: ring icon, registration, Activate handling |
@@ -122,7 +135,9 @@ else at the boundary (source rows: `research/capabilities.md`).
 **`CardReading`** — device-wide VRAM (no per-model numbers exist):
 `used_gib`/`total_gib` → ring gauge + usage bar; `read_at` (monotonic) →
 freshest-of-two pick between swap `/api/performance` and ComfyUI
-`vram_free`; `stale` → dimmed ring + "card reading stale" label.
+`vram_free` (a reading's `read_at` reflects its sample's age, so a
+frozen sample loses the pick against a live source); `stale` → dimmed
+ring + "card reading stale" label.
 
 **`SwapSnapshot`**: `reachable` → red unreachable banner, power toggle
 Start/Stop, section dimming; `paused` → amber "inference stopped" banner
@@ -131,6 +146,24 @@ loaded/starting/idle, `models[].kind` → chip icon; `version` → footer;
 `last_error` → amber crash line + logs link (shown only when nothing is
 loaded — empty is never "all good"); `pending` → "starting…" for a
 panel-initiated daemon start.
+
+**Live swap sources** (`perch/providers/swap.py`, endpoints per
+`docs/llama-swap-api.md`): one persistent SSE connection to
+`/api/events` is the primary source — its on-connect replay is a full
+snapshot, and `pauseChanged` is the only surface that distinguishes
+paused from idle. REST (`/running`, `/v1/models`, `/api/version`)
+backfills on connect and reconnect and keeps rows live while the
+stream is down; the stream is also re-established after 30 s of silence
+(llama-swap sends no keepalive), but a dropped stream never renders as
+unreachable — the REST sweep is the reachability arbiter.
+`/api/performance` feeds the card gauge on its own 5 s poll; a reading
+is fresh only while its sample keeps advancing (the nvidia-smi monitor
+pauses when no model is loaded but keeps the frozen samples in the
+payload — age, not absence, is the stale signal). `last_error` comes
+from the activity log: the latest row with a ≥500 status and an error
+message, excluding paused refusals (the paused banner owns that state)
+and child 404 pass-throughs (a successful preload 404s in the child's
+body — the load still happens).
 
 **`ComfySnapshot`**: `running` → light + power toggle; `version` →
 logs-footer text; `job_id` → cancel button (visible only while a job

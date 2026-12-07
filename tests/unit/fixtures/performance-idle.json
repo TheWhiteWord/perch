@@ -1,0 +1,497 @@
+{
+ "enabled": true,
+ "now": 1796673004850,
+ "devices": [
+  {
+   "id": "system",
+   "kind": "system",
+   "index": 0,
+   "name": "system"
+  },
+  {
+   "id": "cpu:0",
+   "kind": "cpu",
+   "index": 0,
+   "name": "core 0"
+  },
+  {
+   "id": "cpu:1",
+   "kind": "cpu",
+   "index": 1,
+   "name": "core 1"
+  },
+  {
+   "id": "cpu:2",
+   "kind": "cpu",
+   "index": 2,
+   "name": "core 2"
+  },
+  {
+   "id": "cpu:3",
+   "kind": "cpu",
+   "index": 3,
+   "name": "core 3"
+  },
+  {
+   "id": "cpu:4",
+   "kind": "cpu",
+   "index": 4,
+   "name": "core 4"
+  },
+  {
+   "id": "cpu:5",
+   "kind": "cpu",
+   "index": 5,
+   "name": "core 5"
+  },
+  {
+   "id": "cpu:6",
+   "kind": "cpu",
+   "index": 6,
+   "name": "core 6"
+  },
+  {
+   "id": "cpu:7",
+   "kind": "cpu",
+   "index": 7,
+   "name": "core 7"
+  },
+  {
+   "id": "cpu:8",
+   "kind": "cpu",
+   "index": 8,
+   "name": "core 8"
+  },
+  {
+   "id": "cpu:9",
+   "kind": "cpu",
+   "index": 9,
+   "name": "core 9"
+  },
+  {
+   "id": "cpu:10",
+   "kind": "cpu",
+   "index": 10,
+   "name": "core 10"
+  },
+  {
+   "id": "cpu:11",
+   "kind": "cpu",
+   "index": 11,
+   "name": "core 11"
+  },
+  {
+   "id": "cpu:12",
+   "kind": "cpu",
+   "index": 12,
+   "name": "core 12"
+  },
+  {
+   "id": "cpu:13",
+   "kind": "cpu",
+   "index": 13,
+   "name": "core 13"
+  },
+  {
+   "id": "cpu:14",
+   "kind": "cpu",
+   "index": 14,
+   "name": "core 14"
+  },
+  {
+   "id": "cpu:15",
+   "kind": "cpu",
+   "index": 15,
+   "name": "core 15"
+  },
+  {
+   "id": "net:enp7s0",
+   "kind": "net",
+   "index": 1,
+   "name": "enp7s0"
+  }
+ ],
+ "series": [
+  {
+   "device": "system",
+   "metric": "load.15m",
+   "unit": "",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    0.43,
+    0.43
+   ]
+  },
+  {
+   "device": "system",
+   "metric": "load.1m",
+   "unit": "",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    0.6,
+    0.55
+   ]
+  },
+  {
+   "device": "system",
+   "metric": "load.5m",
+   "unit": "",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    0.48,
+    0.47
+   ]
+  },
+  {
+   "device": "system",
+   "metric": "mem.available",
+   "unit": "bytes",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    26008072192,
+    26002034688
+   ]
+  },
+  {
+   "device": "system",
+   "metric": "mem.free",
+   "unit": "bytes",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    19763855360,
+    19757817856
+   ]
+  },
+  {
+   "device": "system",
+   "metric": "mem.total",
+   "unit": "bytes",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    33521549312,
+    33521549312
+   ]
+  },
+  {
+   "device": "system",
+   "metric": "mem.used",
+   "unit": "bytes",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    7513477120,
+    7519514624
+   ]
+  },
+  {
+   "device": "system",
+   "metric": "swap.total",
+   "unit": "bytes",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    21474299904,
+    21474299904
+   ]
+  },
+  {
+   "device": "system",
+   "metric": "swap.used",
+   "unit": "bytes",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    0,
+    0
+   ]
+  },
+  {
+   "device": "cpu:0",
+   "metric": "cpu.util",
+   "unit": "percent",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    1.807228915665731,
+    1.2072434607544988
+   ]
+  },
+  {
+   "device": "cpu:1",
+   "metric": "cpu.util",
+   "unit": "percent",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    8.617234468944085,
+    9.036144578292129
+   ]
+  },
+  {
+   "device": "cpu:2",
+   "metric": "cpu.util",
+   "unit": "percent",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    2.38568588467215,
+    1.6032064128242633
+   ]
+  },
+  {
+   "device": "cpu:3",
+   "metric": "cpu.util",
+   "unit": "percent",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    13.453815261041905,
+    8.782435129750302
+   ]
+  },
+  {
+   "device": "cpu:4",
+   "metric": "cpu.util",
+   "unit": "percent",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    3.406813627220905,
+    3.1872509960478403
+   ]
+  },
+  {
+   "device": "cpu:5",
+   "metric": "cpu.util",
+   "unit": "percent",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    5.220883534141387,
+    5.400000000008731
+   ]
+  },
+  {
+   "device": "cpu:6",
+   "metric": "cpu.util",
+   "unit": "percent",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    2.9880478087574334,
+    2.2000000000116415
+   ]
+  },
+  {
+   "device": "cpu:7",
+   "metric": "cpu.util",
+   "unit": "percent",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    4.498977505099619,
+    2.663934426249826
+   ]
+  },
+  {
+   "device": "cpu:8",
+   "metric": "cpu.util",
+   "unit": "percent",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    1.2024048096450988,
+    1.2072434607544988
+   ]
+  },
+  {
+   "device": "cpu:9",
+   "metric": "cpu.util",
+   "unit": "percent",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    11.022044088166272,
+    8.433734939758155
+   ]
+  },
+  {
+   "device": "cpu:10",
+   "metric": "cpu.util",
+   "unit": "percent",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    1.1999999999898137,
+    1.5968063871882998
+   ]
+  },
+  {
+   "device": "cpu:11",
+   "metric": "cpu.util",
+   "unit": "percent",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    9.399999999986903,
+    20.159680638726034
+   ]
+  },
+  {
+   "device": "cpu:12",
+   "metric": "cpu.util",
+   "unit": "percent",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    1.0000000000214642,
+    0.9999999999858119
+   ]
+  },
+  {
+   "device": "cpu:13",
+   "metric": "cpu.util",
+   "unit": "percent",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    1.596806387224027,
+    0.6024096385308931
+   ]
+  },
+  {
+   "device": "cpu:14",
+   "metric": "cpu.util",
+   "unit": "percent",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    0.40080160321517905,
+    0.8016032064300658
+   ]
+  },
+  {
+   "device": "cpu:15",
+   "metric": "cpu.util",
+   "unit": "percent",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    1.3972055888522852,
+    1.6000000000028083
+   ]
+  },
+  {
+   "device": "net:enp7s0",
+   "metric": "net.recv",
+   "unit": "bytes",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    112235588,
+    112414213
+   ]
+  },
+  {
+   "device": "net:enp7s0",
+   "metric": "net.sent",
+   "unit": "bytes",
+   "source": "sysmon",
+   "t": [
+    1796672993338,
+    1796672998338
+   ],
+   "v": [
+    308820075,
+    308861953
+   ]
+  }
+ ],
+ "waitingForModel": [
+  "nvidia-smi"
+ ]
+}

@@ -25,6 +25,35 @@ and place them under the task(s) they affect.
   `PerchApp(provider)`; `_on_snapshot` fans the snapshot out to the
   panel, the tray, and the window's shrink-to-content — the live hub
   replaces the mock there and nowhere else.
+- **T03 done (live).** The hub is the default provider
+  (`PERCH_PROVIDER=mock` restores the full mock). The swap section is
+  live; the comfy section is a *static mocked snapshot* (user decision)
+  until T05 — `provider_hub.py::_COMFY_MOCKED` is the single place to
+  replace. The live swap provider pushes `SwapReading` (SwapSnapshot +
+  CardReading) at the hub; the hub owns the card slot until T05's
+  freshest-of-two pick — T05's comfy provider should emit its own
+  `CardReading` and the hub then picks by `read_at`.
+- **Frozen-sample staleness (verified live)**: after the last model
+  unloads, the nvidia-smi monitor pauses but `/api/performance` KEEPS
+  the old GPU samples (`t` stops advancing). The stale signal is sample
+  age (>12 s), not series absence; a reading's `read_at` is back-dated
+  by its sample age, so frozen samples lose the T05 freshest pick
+  honestly.
+- **No SSE keepalive**: an idle stream is silent and reconnects every
+  ~30 s. Reachability is arbitrated by the REST sweep only — never
+  render a dropped stream as unreachable (banner flash). A pause
+  initiated during a silent/reconnect window shows its banner up to
+  ~35 s late; with the stream connected it is immediate.
+- **Kind mapping** is metadata-derived from `/v1/models`
+  (capabilities → TTS/ASR, `vision:true` → VISION, no metadata at all
+  → EMBEDDING) — new models get correct chip icons without code
+  changes.
+- **Test naming**: hyphenated `test-*.py` files are *silently skipped*
+  by `unittest discover` (verified) — `tests/unit/` uses underscores;
+  fixture payloads live in `tests/unit/fixtures/` (live captures
+  2026-12-07 + doc-transcript rows).
+- `ui/card_room.py` now guards `total_gib == 0` (live providers emit
+  0/0 before the capacity is known); the tray already did.
 - `SwapSnapshot.version` renders in the swap logs footer — T03 fills it
   from `GET /api/version` (mock shows "v279"). `ComfySnapshot.version`
   renders in the comfy logs footer — T05 fills it from `/system_stats` →
@@ -72,6 +101,23 @@ and place them under the task(s) they affect.
   service answers; the UI renders it and never invents it.
 - Intent logging format: `intent: Preload('embedding')` (see
   `intents.py::_Intent.__str__`).
+- **T03 facts T04 builds on (live-verified 2026-12-07):**
+  - The `:8080` daemon currently running was spawned during T03
+    verification with the exact `SwapStart()` spawn
+    (`cd /mnt/AI/AI_Runtimes/llama-swap && setsid ./llama-swap -config
+    config.yaml >> llama-swap.log 2>&1 < /dev/null &`) — SIGTERM of the
+    old instance went unreachable in ≤5 s, the restart reconnected
+    with rows + version back in ~5 s.
+  - `GET /props?model=<id>` reconfirmed live: 404 child body, model
+    loads anyway (ignore the body, as planned).
+  - Failed actions surface on their own: the provider polls
+    `/api/metrics/activity` every 5 s and picks the latest ≥500
+    error row into `last_error` — executors need not report errors
+    themselves, the snapshot does it.
+  - Pending ("starting…") is provider-side knowledge per the plan:
+    `SwapProvider._emit` currently hardcodes `pending=None` — T04 adds
+    the field + setter so the executor's `SwapStart()` marks it and the
+    `/health` answer clears it.
 
 ## T07 / T08 — integration pass, packaging
 

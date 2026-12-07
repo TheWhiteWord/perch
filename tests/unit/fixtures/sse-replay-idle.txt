@@ -1,0 +1,15 @@
+event:message
+data:{"type":"modelStatus","data":"[{\"id\":\"embedding\",\"name\":\"\",\"description\":\"\",\"state\":\"stopped\",\"unlisted\":false,\"peerID\":\"\"},{\"id\":\"glm46v-vision\",\"name\":\"glm46v-vision\",\"description\":\"\",\"state\":\"stopped\",\"unlisted\":false,\"peerID\":\"\"},{\"id\":\"pocket_tts\",\"name\":\"pocket_tts\",\"description\":\"\",\"state\":\"stopped\",\"unlisted\":false,\"peerID\":\"\",\"capabilities\":{\"audio_speech\":true},\"modalities\":{\"in\":[\"text\"],\"out\":[\"audio\"]}},{\"id\":\"qwen-27B-IQ4\",\"name\":\"qwen-27B-IQ4\",\"description\":\"\",\"state\":\"stopped\",\"unlisted\":false,\"peerID\":\"\"},{\"id\":\"qwen-27B-Q2\",\"name\":\"qwen-27B-Q2\",\"description\":\"\",\"state\":\"stopped\",\"unlisted\":false,\"peerID\":\"\"},{\"id\":\"qwen3_asr\",\"name\":\"qwen3_asr\",\"description\":\"\",\"state\":\"stopped\",\"unlisted\":false,\"peerID\":\"\",\"capabilities\":{\"audio_transcriptions\":true},\"modalities\":{\"in\":[\"audio\"],\"out\":[\"text\"]}},{\"id\":\"qwen3_tts\",\"name\":\"qwen3_tts\",\"description\":\"\",\"state\":\"stopped\",\"unlisted\":false,\"peerID\":\"\",\"capabilities\":{\"audio_speech\":true},\"modalities\":{\"in\":[\"text\"],\"out\":[\"audio\"]}}]"}
+
+event:message
+data:{"type":"uiConfig","data":"{\"activity\":{\"session_id\":[\"X-Session-ID\",\"X-Litellm-Session-Id\"]},\"helpagent\":{\"disable\":false}}"}
+
+event:message
+data:{"type":"profileChanged","data":"{\"active\":null}"}
+
+event:message
+data:{"type":"pauseChanged","data":"{\"paused\":false}"}
+
+event:message
+data:{"type":"inflight","data":"{\"operation\":\"snapshot\"}"}
+

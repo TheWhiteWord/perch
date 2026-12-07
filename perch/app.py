@@ -1,11 +1,13 @@
-"""App wiring — the only place providers and UI meet. Stage 1: the mock
-provider feeds the panel; intents are received and logged, never executed
-(executors land in Stage 2/3)."""
+"""App wiring — the only place providers and UI meet. The live hub
+feeds the panel (swap section live, comfy mocked); the full mock
+remains available for UI work: `PERCH_PROVIDER=mock`. Intents are
+received here; executors wire in at this boundary, never in `ui/`."""
 
 from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import os
 import signal
 import sys
 from pathlib import Path
@@ -13,6 +15,7 @@ from pathlib import Path
 from gi.repository import Adw, GdkX11, GLib, Gtk
 
 from perch.provider import Provider
+from perch.provider_hub import ProviderHub
 from perch.provider_mock import MockProvider
 from perch.tray import TrayItem
 from perch.ui.panel import Panel
@@ -154,5 +157,9 @@ def main() -> None:
     # dev convenience: Ctrl+C terminates (with the tray the app outlives
     # the window; SIGTERM is the designed stop path)
     signal.signal(signal.SIGINT, signal.SIG_DFL)
-    app = PerchApp(MockProvider())
+    if os.environ.get("PERCH_PROVIDER") == "mock":
+        provider: Provider = MockProvider()
+    else:
+        provider = ProviderHub()
+    app = PerchApp(provider)
     sys.exit(app.run(None))

@@ -67,7 +67,7 @@ class CardRoom(Gtk.Box):
         self._active = active
         self._used_label.set_text(f"{card.used_gib:.1f}")
         self._of_label.set_text(f"of {card.total_gib:.0f}")
-        frac = min(card.used_gib / card.total_gib, 1.0)
+        frac = min(card.used_gib / card.total_gib, 1.0) if card.total_gib else 0.0
         self._bar.set_fraction(frac)
         hi = active or frac > 0.85
         if hi:
@@ -85,7 +85,7 @@ class CardRoom(Gtk.Box):
         alpha = 0.35 if card.stale else 1.0
         cx, cy = width / 2, height / 2
         r = min(cx, cy) - _STROKE / 2
-        frac = min(card.used_gib / card.total_gib, 1.0)
+        frac = min(card.used_gib / card.total_gib, 1.0) if card.total_gib else 0.0
         hi = self._active or frac > 0.85
 
         cr.set_line_width(_STROKE)

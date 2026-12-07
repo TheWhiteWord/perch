@@ -58,6 +58,63 @@ unit tests.
   unaffected, reconnect on restart.
 - Parser tests pass without any live service.
 
+## Final Brief
+
+All steps and acceptance points verified live against the production
+instance (2026-12-07, 14/14 parser tests green, no live service needed).
+
+**Delivered:** `perch/providers/swap.py` (SSE primary + REST backfill +
+5 s performance poll, stdlib only), `perch/provider_hub.py` (live swap
+section, static mocked comfy, card passthrough), `PERCH_PROVIDER=mock`
+provider switch in `app.py`, `tests/unit/` with recorded-payload
+fixtures, `docs/app.md` + `tests/README.md` updates.
+
+**Live findings that shaped the implementation:**
+
+- **GPU monitor pause keeps frozen samples.** After the last model
+  unloads, `/api/performance` still returns the GPU series with the
+  last samples — `t` stops advancing. Absence of the series is *not*
+  the stale signal; sample age is (staleness at >12 s, cadence 5 s).
+  A reading's `read_at` is back-dated by its sample age so a frozen
+  sample loses the freshest-of-two pick against T05's live source.
+- **No SSE keepalive.** A healthy idle stream is silent, hits the 30 s
+  read timeout and reconnects (~every 30 s while idle). Reachability
+  is therefore arbitrated by the REST sweep only — a dropped stream
+  never renders as unreachable, so no banner flash. The reconnect
+  path doubles as the REST-only fallback (acceptance point 2).
+- **Paused state during a silent window** is last-known until the
+  replay corrects it: a pause initiated inside a ≤35 s
+  stream-reconnect window shows its banner late. With the stream
+  connected (the normal case) it is immediate (verified live:
+  pause → banner data within one event).
+- **Kind mapping** derives from `/v1/models` metadata (capabilities →
+  TTS/ASR, `vision:true` → VISION, no metadata at all → EMBEDDING) —
+  no hardcoded inventory.
+- **`last_error` = activity rows only** (user decision): latest row
+  with `error_msg` and status ≥ 500; paused refusals excluded (their
+  live 503 rows are present in the log right now); child 404
+  pass-throughs excluded (a `/props` preload 404s in the child's body
+  — reconfirmed live during fixture capture). `logData` is not
+  parsed (free-text; every real failure is a request and lands in
+  activity).
+- **`unittest` silently skips hyphenated test files** (0 tests, no
+  error) — `tests/unit/` uses underscore names; noted in
+  `tests/README.md`.
+- `ui/card_room.py` guarded `total_gib == 0` (same as the tray) — a
+  cold-start live provider emits 0/0 until the capacity is fetched.
+
+**Verified live:** outside `/props` load appears without a click
+(STARTING→LOADED in one event pair); pause/resume round-trip through
+`pauseChanged`; SIGTERM of the `:8080` daemon → unreachable in ≤5 s
+(comfy section unaffected); detached restart (`setsid …
+-config config.yaml`, conventional log) → reconnected, rows and
+version back. The `:8080` daemon currently running was spawned during
+this verification with the exact T04 `SwapStart()` spawn.
+
+**Fixtures:** `tests/unit/fixtures/` — live captures (idle + loaded
+SSE replays, `/v1/models`, `/running`, activity, performance) plus
+doc-transcript rows (broken-model 500, 503-paused body, child 404).
+
 ## Revert
 
 Unwire the hub (one line in `app.py` back to mock); delete `providers/swap.py`,

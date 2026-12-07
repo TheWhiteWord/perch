@@ -1,14 +1,26 @@
 # tests
 
-Live, manual verification probes — each one is executed against a real service or
-desktop session and its results recorded in `docs/`. No test here is an
-automated regression suite; nothing runs on CI. Add a test only when a doc or
-open item demands verified evidence (no speculative tests).
+Two kinds of tests live here: the one automated suite (the provider
+parse boundary) and live, manual verification probes. Each probe is
+executed against a real service or desktop session and its results
+recorded in `docs/`. Nothing runs on CI.
 
-Naming: `test-(description).py` (or descriptive artifact names for transcripts).
+Naming: `test-(description).py` for manual probes (run as scripts).
 
 ## Categories
 
+- `unit/` — the only automated suite: the providers' payload→snapshot
+  parse boundary, where an upstream shape change breaks things
+  silently. stdlib `unittest`, recorded real payloads as fixtures
+  (`fixtures/`), no live service needed. Run from the repo root:
+
+  ```
+  python3 -m unittest discover -s tests/unit
+  ```
+
+  File names here use underscores (`test_swap_parsers.py`): hyphenated
+  names are silently skipped by `unittest` discovery (verified), which
+  would defeat the suite.
 - `inference/` — probes against live model APIs, organized by area:
   - `audio/tts/`, `audio/stt/`, `audio/samples/` — speech in/out and shared inputs
   - `llms/` — chat/embedding request-response transcripts
