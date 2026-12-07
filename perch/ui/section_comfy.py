@@ -33,29 +33,29 @@ class ComfySection(Gtk.Box):
         row.append(self._status_extra)
         row.append(Gtk.Box(hexpand=True))
 
-        self._power = icon_button("Start ComfyUI")
+        self._power = icon_button("media-playback-stop-symbolic", "Stop ComfyUI")
         self._power.add_css_class("power")
         self._power.connect("clicked", lambda *_: self._power_clicked())
         row.append(self._power)
 
-        self._restart = icon_button("Restart")
+        self._restart = icon_button("view-refresh-symbolic", "Restart")
         self._restart.connect("clicked", lambda *_: self._fire("restart", intents.ComfyRestart()))
         row.append(self._restart)
 
-        self._cancel = icon_button("Cancel current job")
+        self._cancel = icon_button("process-stop-symbolic", "Cancel current job")
         self._cancel.connect("clicked", lambda *_: self._fire("cancel", intents.CancelJob(self._job_id)))
         self._cancel.set_visible(False)
         row.append(self._cancel)
 
-        self._free = icon_button("Free VRAM")
+        self._free = icon_button("edit-clear-symbolic", "Free VRAM")
         self._free.connect("clicked", lambda *_: self._fire("free", intents.Free()))
         row.append(self._free)
 
-        self._open_ui = icon_button("Open ComfyUI")
+        self._open_ui = icon_button("window-new-symbolic", "Open ComfyUI")
         self._open_ui.connect("clicked", lambda *_: self._fire("open_ui", intents.OpenComfyUi()))
         row.append(self._open_ui)
 
-        self._expand = icon_button("More")
+        self._expand = icon_button("pan-down-symbolic", "More")
         self._expand.connect("clicked", lambda *_: self._toggle())
         row.append(self._expand)
         self.append(row)

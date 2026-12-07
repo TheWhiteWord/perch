@@ -7,12 +7,13 @@ from __future__ import annotations
 from gi.repository import Gtk
 
 
-def icon_button(tooltip: str) -> Gtk.Button:
+def icon_button(icon_name: str, tooltip: str) -> Gtk.Button:
     btn = Gtk.Button()
     btn.add_css_class("flat")
     btn.add_css_class("ib")
     btn.set_tooltip_text(tooltip)
     btn.set_has_frame(False)
+    btn.set_child(Gtk.Image.new_from_icon_name(icon_name))
     return btn
 
 

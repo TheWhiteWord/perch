@@ -31,24 +31,25 @@ class SwapSection(Gtk.Box):
         row.append(self._light)
         row.append(Gtk.Box(hexpand=True))
 
-        self._power = icon_button("Start llama-swap")
+        self._power = icon_button("media-playback-stop-symbolic", "Stop llama-swap")
         self._power.add_css_class("power")
         self._power.connect("clicked", lambda *_: self._power_clicked())
         row.append(self._power)
 
-        self._pause = icon_button("Stop all inference")
+        self._pause = icon_button("media-playback-pause-symbolic", "Stop all inference")
         self._pause.connect("clicked", lambda *_: self._pause_clicked())
         row.append(self._pause)
 
-        self._unload_all = icon_button("Unload all (also embedding)")
+        self._unload_all = icon_button(
+            "edit-clear-all-symbolic", "Unload all (also embedding)")
         self._unload_all.connect("clicked", lambda *_: self._fire("unload_all", intents.UnloadAll()))
         row.append(self._unload_all)
 
-        self._open_ui = icon_button("Open swap UI")
+        self._open_ui = icon_button("window-new-symbolic", "Open swap UI")
         self._open_ui.connect("clicked", lambda *_: self._fire("open_ui", intents.OpenSwapUi()))
         row.append(self._open_ui)
 
-        self._expand = icon_button("Models")
+        self._expand = icon_button("pan-down-symbolic", "Models")
         self._expand.connect("clicked", lambda *_: self._toggle())
         row.append(self._expand)
         self.append(row)

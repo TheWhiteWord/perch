@@ -35,7 +35,8 @@ class ModelChips(Gtk.Box):
             self.append(self._chip(m, enabled))
 
     def _chip(self, model: state.ModelInfo, enabled: bool) -> Gtk.Button:
-        btn = icon_button(f"{model.id} — {model.state.value}")
+        btn = icon_button(
+            KIND_ICONS[model.kind], f"{model.id} — {model.state.value}")
         btn.add_css_class("chip")
         if model.state is state.ModelLoadState.LOADED:
             btn.add_css_class("loaded")
