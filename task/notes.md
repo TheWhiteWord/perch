@@ -44,10 +44,15 @@ and place them under the task(s) they affect.
   render a dropped stream as unreachable (banner flash). A pause
   initiated during a silent/reconnect window shows its banner up to
   ~35 s late; with the stream connected it is immediate.
-- **Kind mapping** is metadata-derived from `/v1/models`
-  (capabilities → TTS/ASR, `vision:true` → VISION, no metadata at all
-  → EMBEDDING) — new models get correct chip icons without code
-  changes.
+- **Kind mapping**: the swap config's per-model `metadata.kind` is the
+  authoritative signal — arbitrary metadata keys pass through to
+  `/v1/models` `meta.llamaswap` verbatim (v279 `model_config.go`,
+  source-verified), applied live via SIGHUP hot reload. The embedding
+  entry now carries `metadata.kind: "embedding"` (added 2026-12-07).
+  Heuristics only classify models without an explicit kind:
+  capabilities → TTS/ASR, `vision:true` → VISION, no metadata at all →
+  EMBEDDING, else CHAT. Note: a custom `metadata.type` is overwritten
+  by swap's internal `type: "model"` — use `kind`.
 - **Test naming**: hyphenated `test-*.py` files are *silently skipped*
   by `unittest discover` (verified) — `tests/unit/` uses underscores;
   fixture payloads live in `tests/unit/fixtures/` (live captures

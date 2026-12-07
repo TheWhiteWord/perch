@@ -82,17 +82,27 @@ def parse_version(payload: Any) -> str:
     return payload["version"]
 
 
+_EXPLICIT_KINDS = {k.value: k for k in state.ModelKind}
+
+
 def _kind(rec: dict) -> state.ModelKind:
+    # Explicit `metadata.kind` in the swap config is authoritative —
+    # it passes through to meta.llamaswap verbatim (v279
+    # model_config.go: arbitrary metadata exposed through the API).
+    # The heuristics below only classify models without one.
+    meta = (rec.get("meta") or {}).get("llamaswap") or {}
+    explicit = _EXPLICIT_KINDS.get(str(meta.get("kind", "")).lower())
+    if explicit is not None:
+        return explicit
     caps = rec.get("capabilities") or {}
     if caps.get("audio_transcriptions"):
         return state.ModelKind.ASR
     if caps.get("audio_speech"):
         return state.ModelKind.TTS
-    meta = (rec.get("meta") or {}).get("llamaswap") or {}
     if meta.get("vision"):
         return state.ModelKind.VISION
-    # the embedding model is the only one carrying no family/quant or
-    # architecture metadata at all (verified /v1/models payload)
+    # a model carrying no family/quant or architecture metadata at all
+    # (the embedding entry before it gained an explicit kind)
     if not meta.get("family") and not rec.get("architecture"):
         return state.ModelKind.EMBEDDING
     return state.ModelKind.CHAT

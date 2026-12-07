@@ -38,6 +38,13 @@ start it and nothing loads until a request asks for it (verified).
   `docs/open/inference/swap-config-dead-keys.md`. No profiles are defined
   (so `/api/profiles` is empty and `PUT /api/profiles/active` is unexercised).
   `routing.router.use` defaults to `group`.
+- **Per-model `metadata`** is an arbitrary map that swap exposes verbatim in
+  `/v1/models` under `meta.llamaswap` (a custom `type` key is overwritten by
+  swap's internal `"model"` — use a different key name). perch's model chip
+  reads `metadata.kind` as its authoritative kind signal; the `embedding`
+  entry carries `kind: "embedding"`. Config changes apply without a restart:
+  SIGHUP hot-reloads (verified live 2026-12-07 — service stays up, config
+  re-read, the panel's SSE reconnects pick the new inventory up).
 
 ### The seven models
 

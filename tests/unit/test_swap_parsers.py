@@ -101,6 +101,29 @@ class StateEndpointTests(unittest.TestCase):
             },
         )
 
+    def test_explicit_kind_is_authoritative(self):
+        from perch.providers.swap import _kind
+
+        # config `metadata.kind` wins over every heuristic — an
+        # embedding model with full LLM metadata still classifies right
+        rec = {"id": "x", "meta": {"llamaswap": {
+            "kind": "embedding", "family": "qwen3.8", "quant": "Q4", "type": "model"}}}
+        self.assertIs(_kind(rec), state.ModelKind.EMBEDDING)
+        # unknown kind values fall through to the heuristics, never crash
+        self.assertIs(_kind({"id": "x", "meta": {"llamaswap": {
+            "kind": "warp", "family": "qwen3.8"}}}), state.ModelKind.CHAT)
+        # and pinning any kind works, not just embedding
+        self.assertIs(_kind({"id": "x", "meta": {"llamaswap": {"kind": "asr"}}}),
+                      state.ModelKind.ASR)
+
+    def test_legacy_embedding_detection(self):
+        # before the config carried an explicit kind, the embedding model
+        # was recognizable only by carrying no metadata at all
+        from perch.providers.swap import _kind
+
+        rec = {"id": "embedding", "meta": {"llamaswap": {"type": "model"}}}
+        self.assertIs(_kind(rec), state.ModelKind.EMBEDDING)
+
     def test_version(self):
         self.assertEqual(parse_version(_fixture("version.json")), "v279")
 
