@@ -335,11 +335,14 @@ class SwapProvider:
         read = parse_card(perf, self._total_bytes)
         if read is None:
             # monitor has never sampled (no model loaded since swap
-            # start): keep the last values, labeled stale
+            # start): keep the last values, labeled stale. The reading
+            # keeps the last *measured* time — a blind fallback must
+            # lose the freshest-of-two pick against a live source
             prev = self._card
             used = prev.used_gib if prev else 0.0
             total = prev.total_gib if prev else (self._total_bytes or 0) / _GIB
-            self._card = state.CardReading(used, total, time.monotonic(), stale=True)
+            read_at = prev.read_at if prev else 0.0
+            self._card = state.CardReading(used, total, read_at, stale=True)
             return
         used_gib, total_gib, sample_ms = read
         self._total_bytes = total_gib * _GIB
@@ -398,7 +401,7 @@ class SwapProvider:
                 pending=self._pending,
             )
             card = self._card or state.CardReading(
-                0.0, (self._total_bytes or 0) / _GIB, time.monotonic(), stale=True
+                0.0, (self._total_bytes or 0) / _GIB, 0.0, stale=True
             )
         cb = self._on_update
         if cb is not None:

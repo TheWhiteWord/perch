@@ -21,6 +21,37 @@ and place them under the task(s) they affect.
 - `provider.Provider` is **push-based**: `start(on_snapshot)` /
   `stop()`; the callback must fire on the GTK main thread — background
   threads marshal via `GLib.idle_add` (plan → Practices, threading).
+- **T05 done (live, 2026-12-07).** Both sections are live; the mocked
+  comfy snapshot is gone. The hub paints only after *both* section
+  providers have answered once — neither section's startup silence may
+  render as its failure state (no unreachable flash). The card gauge
+  is the freshest of the two readings by `read_at`; the comfy reading
+  is stamped `now` (per-request, never stale while running), the swap
+  reading is back-dated by its sample age. `window.notify::visible`
+  → `hub.set_panel_visible()` is the comfy cadence signal (1 s open,
+  5 s tray-only).
+- **`CardReading.read_at` semantics tightened (swap provider)**: the
+  no-sample fallback ("monitor never sampled") now keeps the *last
+  measured* read_at (0.0 when never) instead of stamping now — before
+  the fix, the blind fallback beat the live comfy reading every 5 s
+  poll and the card oscillated dim/undim. A stale-flagged blind
+  fallback must lose the freshest pick against any live source.
+- **Live-but-broken line**: `section_comfy` renders
+  `ComfySnapshot.last_error` as an in-section amber banner (light warn)
+  — HTTP error from a running server ≠ refused (plain stopped). The
+  T07 failure pass should eyeball it with a fake `:8188` holder.
+- **Comfy fixtures** (`tests/unit/fixtures/comfy-*.json`, live
+  2026-12-07): system_stats idle + SDXL-loaded, queue idle / running /
+  pending, jobs idle / in_progress / 7-completed (newest-first — the
+  parser relies on create_time, not order), job detail with the
+  workflow the checkpoint name parses from. Probe:
+  `tests/inference/test-t05-provider-live.py` (headless hub run with
+  scheduled stop/start transitions).
+- **Render survey facts**: 1-step 64×64 render with the checkpoint
+  already resident completes in ~2–3 s (checkpoint load dominates) —
+  a mid-job cancel test needs a longer render. `last_job` survives a
+  stop and drops when a restarted server's job list comes back empty
+  (honest, no residency tracking).
 - **The wiring seam is one constructor argument**: `main()` builds
   `PerchApp(provider)`; `_on_snapshot` fans the snapshot out to the
   panel, the tray, and the window's shrink-to-content — the live hub
@@ -85,6 +116,16 @@ and place them under the task(s) they affect.
 
 ## T04 / T06 — executors
 
+- **From the T05 pass (live, 2026-12-07)**, for T06:
+  - `comfy stop --port 8188` works from a **stripped env** —
+    `VIRTUAL_ENV=/home/davide/.local/share/comfy-mcp` +
+    `PATH=/usr/bin:/bin:/usr/local/bin` only, nothing else needed.
+    Envelope on stdout, human line on stderr, both as documented.
+  - The setsid-detached spawn survives agent shells; **so does the
+    panel app** — launch it detached or the sandbox reaps it when the
+    bash call ends (a plain `&` launch vanished mid-acceptance in T05).
+  - ComfyUI cold start ~12 s, warm ~8.7 s; the port and the first
+    `/system_stats` 200 land together (reconfirmed).
 - Intents arrive at `PerchApp._on_intent(intent, enabled)`. The UI already
   filters wrong-state clicks: they arrive with `enabled=False` and are
   only logged. Executors must receive **only enabled=True** intents.

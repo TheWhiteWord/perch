@@ -8,6 +8,7 @@ from __future__ import annotations
 from gi.repository import Gtk
 
 from perch import intents, state
+from perch.ui.banners import banner
 from perch.ui.buttons import icon_button, set_dimmed, set_icon
 from perch.ui.lights import indicator_light, update_light, queue_dots
 
@@ -64,6 +65,12 @@ class ComfySection(Gtk.Box):
         row.append(self._expand)
         self.append(row)
 
+        # live-but-broken: an HTTP answer from a running server that is
+        # not a healthy ComfyUI — section-scoped, never a global banner
+        # (one section's failure never blanks the other)
+        self._error = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.append(self._error)
+
         # the version/logs footer opens on its own, like swap's —
         # ComfyUI's own UI is the log surface perch links to
         self._logs_revealer = Gtk.Revealer()
@@ -94,15 +101,25 @@ class ComfySection(Gtk.Box):
     def update(self, snap: state.ComfySnapshot) -> None:
         stopped = not snap.running
         busy = snap.job_id is not None
+        broken = snap.running and snap.last_error is not None
 
         if snap.pending is state.Pending.STARTING:
             update_light(self._light, "starting")
         elif stopped:
             update_light(self._light, "idle")
+        elif broken:
+            update_light(self._light, "warn")
         elif busy:
             update_light(self._light, "busy")
         else:
             update_light(self._light, "on")
+
+        for child in self._children(self._error):
+            self._error.remove(child)
+        if broken:
+            self._error.append(banner(
+                "warn", "dialog-warning-symbolic", snap.last_error
+            ))
 
         # queue dots while a job runs; "starting…" only for a start the
         # panel itself initiated

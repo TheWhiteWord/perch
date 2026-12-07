@@ -1,5 +1,5 @@
 """App wiring — the only place providers and UI meet. The live hub
-feeds the panel (swap section live, comfy mocked); the full mock
+feeds the panel (both sections live: swap, ComfyUI); the full mock
 remains available for UI work: `PERCH_PROVIDER=mock`. Intents execute
 here at the boundary, never in `ui/`: swap intents are live
 (`executors/swap.py`), comfy executors land with the comfy backend."""
@@ -96,6 +96,8 @@ class PerchApp(Adw.Application):
         # the app lives in the tray: closing the panel hides it, the app
         # keeps observing (it is never the thing that stops the machine)
         window.connect("close-request", self._on_close_request)
+        # visibility is the comfy poll cadence signal (1 s open, 5 s not)
+        window.connect("notify::visible", self._on_visibility)
         self._window = window
         window.present()
         self.hold()
@@ -123,6 +125,10 @@ class PerchApp(Adw.Application):
     def _on_close_request(self, _window) -> bool:
         _window.hide()
         return True
+
+    def _on_visibility(self, window, _pspec) -> None:
+        if isinstance(self._provider, ProviderHub):
+            self._provider.set_panel_visible(window.get_visible())
 
     def _show_panel(self) -> None:
         if self._window is not None:

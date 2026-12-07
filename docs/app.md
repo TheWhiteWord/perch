@@ -54,8 +54,9 @@ only; identical snapshots are skipped, and it runs no timer of its own.
 
 The app runs against the live services by default: the provider hub
 (`perch/provider_hub.py`) feeds the swap section from llama-swap on
-`:8080`; the ComfyUI section is fed a static mocked snapshot. The
-full six-state mock replaces the hub for UI work:
+`:8080` and the ComfyUI section from ComfyUI on `:8188`, with the card
+gauge taking the freshest of the two readings. The full six-state mock
+replaces the hub for UI work:
 
 ```
 PERCH_PROVIDER=mock env -u LD_LIBRARY_PATH /usr/bin/python3 -m perch
@@ -98,8 +99,13 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 - `perch/intents.py` — the 14 typed user intents (the frozen contract).
   The UI emits; it never executes.
 - `perch/provider.py` — the snapshot-source interface (the seam).
-  `perch/provider_hub.py` — the live composition; `perch/provider_mock.py`
-  — the mock. Either reaches the panel without touching UI code.
+  `perch/provider_hub.py` — the live composition: both sections live,
+  the card gauge is the freshest of the two device-wide readings by
+  read time (stale only when both sources are blind); the snapshot is
+  painted once both sections have answered, so neither section's
+  startup silence renders as its failure state.
+  `perch/provider_mock.py` — the mock. Either reaches the panel
+  without touching UI code.
 - `perch/providers/` — live adapters, one per service.
 - `perch/ui/` — GTK/libadwaita views, imports only the three contract
   modules; no I/O, no URLs, no subprocesses.
@@ -113,8 +119,9 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 | `state.py` | Snapshot/intent types — the data contract |
 | `intents.py` | The 14 typed user intents |
 | `provider.py` | Snapshot-source interface |
-| `provider_hub.py` | Live composition: swap section live, comfy mocked, card passthrough |
+| `provider_hub.py` | Live composition: both sections live, freshest-of-two card pick, comfy poll cadence |
 | `providers/swap.py` | Live llama-swap adapter: SSE primary, REST backfill, performance poll |
+| `providers/comfy.py` | Live ComfyUI adapter: 1 Hz state polling on `:8188` (5 s tray-only) |
 | `provider_mock.py` | Six-state cycling mock, `PERCH_MOCK_STATE` override |
 | `app.py` | Application lifecycle, provider→UI wiring, intent dispatch to executors |
 | `executors/swap.py` | Swap intents → swap API calls + daemon lifecycle |
@@ -176,11 +183,30 @@ without one are classified by their metadata: `capabilities` →
 TTS/ASR, `vision: true` → VISION, no metadata at all → EMBEDDING,
 else CHAT.
 
+**Live comfy sources** (`perch/providers/comfy.py`, endpoints per
+`docs/comfyui-api.md`): no subscription exists — three tiny endpoints
+are polled every second while the panel is open and every five seconds
+while the app is tray-only (the window's visibility is the cadence
+signal). `GET /system_stats` is liveness and the card reading in one:
+connection refused is the normal stopped state (Start enabled, no
+error), while an HTTP answer that is not 200 means something holds
+`:8188` that is not a healthy ComfyUI — "running but broken", rendered
+as an in-section amber line (never a global banner: one section's
+failure never blanks the other). Its `vram_free` is device-wide and
+computed per request — the reading is fresh for as long as the server
+runs (`torch_vram_free` is never read: the cudaMallocAsync pool is a
+red herring on this box). `GET /queue` gives the pending depth (the
+dots); `GET /api/jobs` the current job (the cancel target) and the last
+job, whose recorded workflow names the checkpoint — the detail call is
+cached per job id and best-effort (an evicted id names nothing). The
+last-job line survives a stop and drops on its own when a restarted
+server's job list comes back empty.
+
 **`ComfySnapshot`**: `running` → light + power toggle; `version` →
 logs-footer text; `job_id` → cancel button (visible only while a job
 runs) + busy pulse; `queue_depth` → dots; `last_job` → "last job used X"
 line (honesty label — never "is loaded"); `last_error` → live-but-broken
-state; `pending` → "starting…".
+state (in-section amber line); `pending` → "starting…".
 
 **Intents** (exact names, frozen): `SwapStart()` `SwapStop()`
 `Preload(id)` `Unload(id)` `PauseAll()` `Resume()` `UnloadAll()`

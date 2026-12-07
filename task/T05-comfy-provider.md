@@ -43,6 +43,52 @@ Live ComfyUI state flows into the panel: a polling provider parsed into
 - Last-job line matches `/api/jobs` after a render (user-visible check).
 - Parser tests pass with no live service.
 
+## Final Brief
+
+All steps and acceptance points verified live (2026-12-07), first
+headless through the real `ProviderHub`
+(`tests/inference/test-t05-provider-live.py` — snapshot-level truth),
+then user-visible in the panel against the live services.
+
+**Delivered:** `perch/providers/comfy.py` (pure parsers + one poll
+thread, pushes `ComfyReading` via `GLib.idle_add`), the live hub
+(`provider_hub.py`: both sections live, freshest-of-two card pick by
+`read_at`, paint-once-both-answered), the cadence wiring
+(`window.notify::visible` → `hub.set_panel_visible` → 1 s / 5 s), the
+in-section amber live-but-broken line in `section_comfy`
+(`last_error` had no surface before), 15 parser tests with 9 recorded
+fixtures, and the `docs/app.md` live-sources section.
+
+**Verified live:**
+
+- ComfyUI down → plain stopped snapshot (no error, Start enabled);
+  hand-start picked up within one cadence tick; stop picked up the
+  same way (harness-driven round-trip, twice).
+- Card gauge: stays fresh from ComfyUI's `vram_free` with no swap
+  model loaded (7.2/15.6 with SDXL resident, 0.7/15.6 idle); after a
+  stop it falls back to swap's blind reading and dims — stale only
+  when both sources are blind.
+- Last-job line matches `/api/jobs` truth after a real render
+  (user-confirmed in the panel: "last job used SDXL/JuggernautXL");
+  it survives a stop and drops honestly when a restarted server's
+  job list is empty.
+- Parser tests pass with no live service (28 total incl. swap's).
+- Fixtures captured from a real 1-step 64×64 SDXL render submitted via
+  `POST /prompt` (checkpoint genuinely loaded: 7.2 GiB delta).
+
+**Deviation found and fixed (swap side, in-scope per step 2):** the
+swap provider's no-sample card fallback stamped `read_at = now` while
+flagged stale, so it beat the live comfy reading on every 5 s poll and
+the card oscillated dim/undim. Blind fallbacks now keep the last
+*measured* read_at (0.0 when never measured) — a stale reading can
+never win the freshest pick against a live source. Recorded in
+`task/notes.md`.
+
+**Environment:** left as found — ComfyUI stopped via the designed
+comfy-cli mechanism, GPU back at 472 MiB, survey outputs removed; the
+panel app was left running (observer role; T06 relaunches it with
+executor wiring).
+
 ## Revert
 
 Unwire the comfy provider from the hub (back to mock); delete
