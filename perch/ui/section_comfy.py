@@ -55,13 +55,13 @@ class ComfySection(Gtk.Box):
         self._open_ui.connect("clicked", lambda *_: self._fire("open_ui", intents.OpenComfyUi()))
         row.append(self._open_ui)
 
-        self._expand = icon_button("pan-down-symbolic", "More")
-        self._expand.connect("clicked", lambda *_: self._toggle())
-        row.append(self._expand)
-
         self._logs_toggle = icon_button("utilities-terminal-symbolic", "Logs")
         self._logs_toggle.connect("clicked", lambda *_: self._toggle_logs())
         row.append(self._logs_toggle)
+
+        self._expand = icon_button("pan-down-symbolic", "More")
+        self._expand.connect("clicked", lambda *_: self._toggle())
+        row.append(self._expand)
         self.append(row)
 
         # the version/logs footer opens on its own, like swap's —
