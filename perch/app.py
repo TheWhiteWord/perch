@@ -58,9 +58,10 @@ def _x11_move(xid: int, x: int, y: int) -> None:
 
 
 class PerchApp(Adw.Application):
-    def __init__(self, provider: Provider):
+    def __init__(self, provider: Provider, start_hidden: bool = False):
         super().__init__(application_id=_APP_ID)
         self._provider = provider
+        self._start_hidden = start_hidden
         self._panel = None
         self._window = None
         self._tray = None
@@ -105,7 +106,11 @@ class PerchApp(Adw.Application):
         # visibility is the comfy poll cadence signal (1 s open, 5 s not)
         window.connect("notify::visible", self._on_visibility)
         self._window = window
-        window.present()
+        # --hidden (the autostart observer): only the tray ring comes
+        # up — the panel is summoned by double-click like anywhere
+        # else, and positioning runs on that first present
+        if not self._start_hidden:
+            window.present()
         self.hold()
         self._tray = TrayItem(
             on_activate=self._show_panel, on_secondary=self._show_panel
@@ -255,5 +260,5 @@ def main() -> None:
         provider: Provider = MockProvider()
     else:
         provider = ProviderHub()
-    app = PerchApp(provider)
+    app = PerchApp(provider, start_hidden="--hidden" in sys.argv)
     sys.exit(app.run(None))

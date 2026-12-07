@@ -27,8 +27,10 @@ Install — session-level, manual on the machine; the entries live in
   (appears in the app grid; `Categories=Utility`, one main category —
   the validator rejects two).
 - **session autostart**: `assets/perch-autostart.desktop` →
-  `~/.config/autostart/` — the same observer via XDG autostart; it
-  never starts any server (nothing perch runs at startup does).
+  `~/.config/autostart/` — the same observer via XDG autostart, started
+  with `--hidden`: at login only the tray ring appears; the panel is
+  summoned by double-click. It never starts any server (nothing perch
+  runs at startup does).
 - **icon**: `perch/icons/perch-cpu-symbolic.svg` →
   `~/.local/share/icons/hicolor/scalable/apps/` — the shell resolves
   the grid icon from the icon theme, not from the app's runtime search
@@ -334,4 +336,9 @@ both services (swap on `:8080`, ComfyUI on `:8188`):
   renders the honest state (unreachable / plain stopped), and recovers
   via the panel without restarting perch. Spawned children are reaped —
   no zombies under perch.
+- **Session scope** — a service started from the panel lives in the
+  user session's process scope: a logout takes it down, and it stays
+  down (nothing is auto-restarted — the autostart entry is the
+  observer only). The panel restarts it at the next login on request
+  (user-accepted).
 
