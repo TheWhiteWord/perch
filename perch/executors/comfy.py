@@ -20,22 +20,16 @@ import urllib.error
 import urllib.request
 from typing import Callable
 
-from perch import state
+from perch import config, state
 
 _BASE = "http://127.0.0.1:8188"
 _TIMEOUT_S = 10
 _START_WAIT_S = 30  # a start answers well inside this (~9–12 s)
 
-_LAUNCHER = "/home/davide/.local/bin/comfyui"
 _LOG_DIR = os.path.join(
     os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "perch"
 )
 _LOG_PATH = os.path.join(_LOG_DIR, "comfyui.log")
-
-# stop tool: the comfy-cli in the comfy-mcp venv (the decided mechanism;
-# the CLI identity-proofs the port holder itself)
-_COMFY_CLI = "/home/davide/.local/share/comfy-mcp/bin/comfy"
-_VENV = "/home/davide/.local/share/comfy-mcp"
 
 
 # --- parse boundary (pure; unit-tested against recorded envelopes) ---
@@ -94,11 +88,19 @@ def start(on_pending: Callable[[state.Pending | None], None],
         on_pending(None)  # came back by click time — nothing to do
         return
     on_pending(state.Pending.STARTING)
+    launcher = config.comfy_launcher()
+    if launcher is None:
+        print(
+            f"comfy start: launcher not found — set comfy_launcher in "
+            f"{config.CONFIG_PATH} (searched: config, ~/.local/bin, PATH)",
+            flush=True)
+        on_pending(None)  # the honest verdict is the stopped state
+        return
     on_start_log(None)  # a new attempt invalidates the old failure
     os.makedirs(_LOG_DIR, exist_ok=True)
     with open(_LOG_PATH, "ab") as log:
         proc = subprocess.Popen(  # start_new_session = setsid: survives perch
-            [_LAUNCHER], stdout=log, stderr=subprocess.STDOUT,
+            [launcher], stdout=log, stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL, start_new_session=True,
         )
     # reap when it dies: a zombie child makes comfy-cli's stop
@@ -120,9 +122,15 @@ def stop() -> tuple[str, str] | None:
     alike (the CLI resolves and identity-proofs the port holder).
     Returns the typed refusal for the button feedback, None on
     success."""
-    env = dict(os.environ, VIRTUAL_ENV=_VENV)
+    cli = config.comfy_cli()
+    venv = config.comfy_venv()
+    if cli is None or venv is None:
+        return ("comfy_cli_not_found",
+                f"comfy-cli not found — set comfy_cli (and comfy_venv) in "
+                f"{config.CONFIG_PATH}")
+    env = dict(os.environ, VIRTUAL_ENV=venv)
     proc = subprocess.run(
-        [_COMFY_CLI, "stop", "--port", "8188"],
+        [cli, "stop", "--port", "8188"],
         capture_output=True, text=True, timeout=30, env=env,
     )
     return parse_stop_envelope(proc.stdout)

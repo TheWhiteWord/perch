@@ -1,0 +1,26 @@
+# perch — machine-specific settings.
+#
+# Location: ~/.config/perch/perch.toml (make install copies this
+# template there if nothing exists yet). Edits apply without
+# restarting perch (the file is re-read per action).
+#
+# Explicit values always win. Anything left unset is auto-discovered
+# where a convention exists: the ComfyUI launcher and comfy-cli are
+# searched in ~/.local/bin and then PATH, and the venv is derived from
+# the CLI's own location. The service ports (8080/8188) are the
+# services' own defaults and are not configurable.
+
+# llama-swap — a compiled binary in an arbitrary directory; there is
+# no convention to discover. Set at least swap_dir; the other keys
+# default to the conventional names inside it (relative values are
+# resolved against swap_dir; absolute values are used as-is).
+#swap_dir = "/home/you/llama-swap"
+#swap_binary = "./llama-swap"
+#swap_config = "config.yaml"
+#swap_log = "llama-swap.log"
+
+# ComfyUI — auto-discovered if installed conventionally; set these
+# only for non-conventional locations (e.g. a venv-specific CLI).
+#comfy_launcher = "/home/you/.local/bin/comfyui"
+#comfy_cli = "/home/you/.local/share/your-venv/bin/comfy"
+#comfy_venv = "/home/you/.local/share/your-venv"

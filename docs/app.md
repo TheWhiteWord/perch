@@ -61,6 +61,34 @@ session — perch is observer-only at startup: it opens its sockets,
 renders what it finds, and every lifecycle action stays
 button-initiated.
 
+Configuration — `~/.config/perch/perch.toml` (stdlib TOML, no new
+dependency; `make install` writes a commented template if absent, and
+`make uninstall` keeps the file — it is user data). Re-read per
+action, so edits apply without restarting perch. The config carries
+only what genuinely varies between machines, and explicit values
+always win over discovery:
+
+- **llama-swap** (`perch/executors/swap.py` → start): a compiled
+  binary in an arbitrary directory has no convention to discover —
+  `swap_dir` is required; `swap_binary`, `swap_config` and `swap_log`
+  default to the conventional names inside it (`./llama-swap`,
+  `config.yaml`, `llama-swap.log`; relative values resolve against
+  `swap_dir`). The stop path needs no config at all — it resolves the
+  `:8080` listener's pid and verifies the cmdline.
+- **ComfyUI** (`perch/executors/comfy.py`): auto-discovered where
+  conventions exist — the launcher as `~/.local/bin/comfyui` then
+  `PATH`, comfy-cli the same way, and its venv derived from the CLI's
+  own location. Set `comfy_launcher`, `comfy_cli` or `comfy_venv` only
+  for non-conventional locations.
+- The service ports (8080/8188) are the services' own defaults and
+  are not configurable.
+
+A missing path fails at the moment the intent that needs it runs: a
+clear stdout line names the exact key to set, a comfy stop refusal
+(`comfy_cli_not_found`) renders in the section's amber line, and a
+swap start resolves to the honest reachable state — never a silent
+no-op.
+
 The panel is a popover-shaped shell: an undecorated window whose background
 is transparent, with the panel drawn as a rounded translucent card
 (background at 85% — the desktop shows through slightly). The app name is
@@ -197,6 +225,7 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 |---|---|
 | `state.py` | Snapshot/intent types — the data contract |
 | `intents.py` | The 15 typed user intents |
+| `config.py` | Machine-specific paths: TOML config + auto-discovery (`~/.config/perch/perch.toml`) |
 | `provider.py` | Snapshot-source interface |
 | `provider_hub.py` | Live composition: both sections live, freshest-of-two card pick, comfy poll cadence |
 | `providers/swap.py` | Live llama-swap adapter: SSE primary, REST backfill, performance poll |

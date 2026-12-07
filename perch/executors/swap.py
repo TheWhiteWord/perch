@@ -22,16 +22,12 @@ import urllib.error
 import urllib.request
 from typing import Callable
 
-from perch import state
+from perch import config, state
 
 _BASE = "http://127.0.0.1:8080"
 _TIMEOUT_S = 10
 _HEALTH_WAIT_S = 30  # a swap start answers /health well inside this
 
-_SWAP_DIR = "/mnt/AI/AI_Runtimes/llama-swap"
-_SWAP_BIN = "./llama-swap"
-_SWAP_CONFIG = "config.yaml"
-_SWAP_LOG = "llama-swap.log"  # the directory's conventional log
 _PORT = "8080"
 _SWAP_URL = f"{_BASE}/ui"
 
@@ -83,11 +79,22 @@ def start_daemon(on_pending: Callable[[state.Pending | None], None]) -> None:
     if _health_answers():
         on_pending(None)  # swap came back by click time — nothing to do
         return
+    directory = config.swap_dir()
+    binary = config.swap_binary()
+    cfg = config.swap_config()
+    log_path = config.swap_log()
+    if None in (directory, binary, cfg, log_path):
+        print(
+            f"swap start: not configured — set swap_dir (and optionally "
+            f"swap_binary/swap_config/swap_log) in {config.CONFIG_PATH}",
+            flush=True)
+        on_pending(None)  # the honest verdict is the reachable state
+        return
     on_pending(state.Pending.STARTING)
-    with open(f"{_SWAP_DIR}/{_SWAP_LOG}", "ab") as log:
+    with open(directory / log_path, "ab") as log:
         proc = subprocess.Popen(  # start_new_session = setsid: survives perch
-            [_SWAP_BIN, "-config", _SWAP_CONFIG],
-            cwd=_SWAP_DIR, stdout=log, stderr=subprocess.STDOUT,
+            [binary, "-config", cfg],
+            cwd=str(directory), stdout=log, stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL, start_new_session=True,
         )
     # reap when it dies: an unreaped setsid child stays a zombie under
