@@ -31,7 +31,6 @@ second table may not be used as a design assumption.
 | `capacity` router models declared pools, not measured memory | same, `pools` + `capacities` are operator-declared integers |
 | Swap loads on request; no preload endpoint besides `hooks.on_startup.preload` | config example |
 | GNOME 46 / X11, **no** tray extension installed | `gnome-shell-extension-appindicator` `Installed: (none)`, extension dirs empty |
-| No GTK bindings in either Python (`gi`, `pystray` absent) | import checks |
 | Hermes plugin is in-process Python, not MCP | `~/.hermes/plugins/toolbox/__init__.py` `register(ctx)` |
 | Toolbox `COMFYUI_URL` defaults to `:8188`, bypassing swap | `app/config.py:35` |
 | comfy-mcp takes `COMFYUI_URL`/`_HOST`/`_PORT`, also defaults to `:8188` | `comfy_mcp/target.py:32` |
@@ -42,6 +41,11 @@ second table may not be used as a design assumption.
 | ComfyUI `/ws`: a passive observer receives only `status` broadcasts (queue depth); `progress_state`/previews are addressed to the submitting client's socket (`comfy_execution/progress.py`) | live survey + installed 0.34.2 source |
 | ComfyUI polling cost: `/system_stats` 1103 B @ 1.4 ms, `/queue` 42 B @ 0.3 ms, `/api/jobs` @ 0.3 ms — 1 s polling of all three is negligible | live survey |
 | ComfyUI has no `/health` route; liveness = port check or `/system_stats`; unknown paths return bare 404 (no JSON error body) | installed 0.34.2 source + live survey |
+| System Python 3.12 **has** PyGObject 3.48.2 (Gtk 4.14, Adw 1.5 typelibs importable) — the earlier "no GTK bindings" row was a venv-scoped check | import checks, T3 survey |
+| GNOME tray host: `gnome-shell-extension-appindicator` 58 installed (apt) + enabled; shell must restart once to scan the dir; watcher `org.kde.StatusNotifierWatcher` live on bus | live, T3, user-confirmed rendering |
+| SNI tray item on GNOME X11: icon renders in top bar; extension requires `Menu` property or drops the item silently (journal error); double-click → `Activate` → Adw window opened; single click dead without a D-Bus menu | live, T3, `tests/test-tray-icon-render.py`, user-confirmed |
+| COSMIC `cosmic-applet-status-area` implements SNI watcher + `com.canonical.dbusmenu` host natively (no extension needed) | strings in installed binary, T3 |
+| Pop!_OS 24.04 sessions available: `gnome` (X11), `gnome-wayland`, `cosmic` (Wayland) — "standard Pop!_OS setting" = COSMIC | `ls /usr/share/xsessions /usr/share/wayland-sessions` |
 
 ## Unverified — do not assume
 
@@ -49,7 +53,10 @@ second table may not be used as a design assumption.
 |---|---|---|
 | Pause surviving a config reload / restart (documented, not exercised) | Panel pause-state fidelity | Test with `-watch-config` |
 | `PUT /api/profiles/active` (no profiles exist in this config) | Only if profiles are ever adopted | Test then |
-| Top-bar icon reachable on GNOME 46/X11 | Whole product premise | Install extension, render one |
+| COSMIC Wayland: SNI icon render + click matrix (host is source-verified) | Perch's second desktop — click semantics decide the interaction spec | Run `python3 tests/test-tray-icon-render.py` in a COSMIC session |
+| GNOME Wayland: tray icon render (extension is display-agnostic) | Same code path as X11, one check | Same script in a GNOME Wayland session |
+| `cosmic-session` honors `~/.config/autostart` (XDG autostart) | Perch session-autostart on COSMIC | Check inside a COSMIC session |
+| Middle-click → `SecondaryActivate` on GNOME | Tray interaction completeness | Falls out of the session re-runs |
 | `/free` release latency when idle | Eviction timing | Call it, measure |
 
 ## Superseded
