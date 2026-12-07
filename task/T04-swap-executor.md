@@ -53,6 +53,48 @@ daemon lifecycle buttons.
 - Unload-all drops `embedding` as documented; the button label matches.
 - Every action remains reproducible with `curl` / the terminal alone.
 
+## Final Brief
+
+All steps and acceptance points verified live (2026-12-07), driven
+end-to-end through the app's own dispatch
+(`PerchApp._on_intent` → `_executor_for` → worker thread → executor),
+which is exactly the path the panel buttons take.
+
+**Delivered:** `perch/executors/swap.py` (eight intents, stdlib
+HTTP + `subprocess`/`os` only), executor dispatch in `app.py`
+(worker thread, only enabled intents), the pending start window
+(`SwapProvider.set_pending` + `ProviderHub.set_swap_pending`), and
+the `docs/app.md` executor map.
+
+**Verified live:**
+
+- `Preload` / `Unload` / `UnloadAll` act on the real service —
+  `/running` confirms each transition; unload-all dropped the
+  persistent `embedding` (preloaded first for the check).
+- `PauseAll` → the paused state flows through the snapshot (banner
+  data) and inference 503s with the exact paused body; `Resume`
+  restores. Both in one pass.
+- `SwapStop` → listener gone, daemon dead, panel `unreachable`, no
+  model children; `SwapStart` → `Pending.STARTING` at click, cleared
+  by the first `/health` answer, daemon re-spawned detached
+  (`start_new_session`, output appended to the conventional
+  `llama-swap.log`), panel `reachable` again.
+- **Wrong-process refusal**: with a dummy `http.server` on `:8080`,
+  `SwapStop` resolved its pid, saw a non-llama-swap cmdline and
+  refused with a log line, leaving it alive. This is the mechanism
+  that guarantees the `bella` swap on `:8000` is never touched
+  (`:8000` was not in use during the pass; confirmed untouched).
+- `OpenSwapUi` opens the session browser at `/ui` (308 → `/ui/`
+  confirmed; xdg-open launched it).
+
+**Design notes:** `SwapStart` re-checks `/health` before spawning
+(guards the race where swap came back by click time) and uses
+`start_new_session=True` — Python's `setsid`, no wrapper binary.
+Executor failures need no reporting path: the provider's
+activity/error poll surfaces them in `last_error` within seconds,
+and the next snapshot reflects success. Executors log to stdout and
+never touch UI state.
+
 ## Revert
 
 Unwire executors in `app.py` (back to logging); delete `executors/swap.py`.

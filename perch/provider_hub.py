@@ -37,6 +37,10 @@ class ProviderHub(Provider):
         self._swap.stop()
         self._on_snapshot = None
 
+    def set_swap_pending(self, pending: state.Pending | None) -> None:
+        """Executor hook: mark a panel-initiated swap action ("starting…")."""
+        self._swap.set_pending(pending)
+
     def _on_swap(self, reading: SwapReading) -> None:
         if self._on_snapshot is None:
             return

@@ -186,8 +186,16 @@ class SwapProvider:
         self._reachable = False
         self._version: str | None = None
         self._last_error: str | None = None
+        self._pending: state.Pending | None = None
         self._card: state.CardReading | None = None
         self._total_bytes: float | None = None
+
+    def set_pending(self, pending: state.Pending | None) -> None:
+        """Mark a locally-initiated action ("starting…"). Panel-own
+        knowledge: the executor sets it, the service answering clears it."""
+        with self._lock:
+            self._pending = pending
+        self._emit()
 
     def start(self, on_update: Callable[[SwapReading], None]) -> None:
         self._on_update = on_update
@@ -377,7 +385,7 @@ class SwapProvider:
                 models=models,
                 version=self._version,
                 last_error=self._last_error,
-                pending=None,  # panel-initiated starts (executors) set this
+                pending=self._pending,
             )
             card = self._card or state.CardReading(
                 0.0, (self._total_bytes or 0) / _GIB, time.monotonic(), stale=True

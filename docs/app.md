@@ -76,7 +76,9 @@ the panel itself initiated).
 
 Intents are logged to stdout (`intent: Preload('embedding')`), with
 `(disabled in this state)` appended for wrong-state clicks — disabled
-controls dim (~35%) and never hide.
+controls dim (~35%) and never hide. Swap intents execute live (see
+Executors); comfy intents are logged only until the comfy backend
+lands.
 
 ## Architecture
 
@@ -102,7 +104,7 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 - `perch/ui/` — GTK/libadwaita views, imports only the three contract
   modules; no I/O, no URLs, no subprocesses.
 - `perch/app.py` — `Adw.Application`: wires provider → panel, receives
-  intents. Executors (later stages) plug in here, never in `ui/`.
+  intents. Executors plug in here, never in `ui/`.
 
 ### Module map
 
@@ -114,7 +116,8 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 | `provider_hub.py` | Live composition: swap section live, comfy mocked, card passthrough |
 | `providers/swap.py` | Live llama-swap adapter: SSE primary, REST backfill, performance poll |
 | `provider_mock.py` | Six-state cycling mock, `PERCH_MOCK_STATE` override |
-| `app.py` | Application lifecycle, provider→UI wiring, intent logging |
+| `app.py` | Application lifecycle, provider→UI wiring, intent dispatch to executors |
+| `executors/swap.py` | Swap intents → swap API calls + daemon lifecycle |
 | `tray.py` | SNI tray item: ring icon, registration, Activate handling |
 | `ui/panel.py` | Popover composition: header, banners, both sections |
 | `ui/card_room.py` | VRAM ring gauge + usage bar (grey; yellow for active work or >85%; stale dim) |
@@ -177,3 +180,28 @@ state; `pending` → "starting…".
 `OpenComfyUi()` `CancelJob(id)` `Free()`
 
 Two pure-UI toggles (Models / More expansion) emit nothing.
+
+## Executors
+
+`perch/executors/swap.py` — one function per swap intent, called by
+`app.py` on a worker thread (HTTP and subprocess work never touches
+the main loop). Only enabled intents reach them: the UI filters
+wrong-state clicks before dispatch.
+
+| Intent | Mechanism |
+|---|---|
+| `SwapStart()` | detached spawn (`start_new_session`, appended to the directory's conventional `llama-swap.log`) of `llama-swap -config config.yaml` in `/mnt/AI/AI_Runtimes/llama-swap`; a pending "starting…" window covers the silence until `GET /health` answers (≤30 s). A `/health` answer at click time skips the spawn — swap came back on its own |
+| `SwapStop()` | the `:8080` listener's pid resolved via `ss -ltnp`, cmdline verified `llama-swap` before SIGTERM — no other instance (the `bella` swap on `:8000`) can ever be matched; verification failure refuses the kill |
+| `Preload(id)` | `GET /props?model=<id>` — the child's 404 body is ignored: the load happens anyway (verified live) |
+| `Unload(id)` | `POST /api/models/unload/{id}` |
+| `UnloadAll()` | `POST /api/models/unload` — kills the persistent `embedding` too; the button label says so |
+| `PauseAll()` | `POST /api/models/pause` |
+| `Resume()` | `POST /api/models/resume` |
+| `OpenSwapUi()` | `xdg-open http://127.0.0.1:8080/ui` |
+
+Results need no executor-side reporting: the next snapshot reflects
+them (SSE pushes model and pause changes), and a failed request lands
+in the activity log, which the provider polls into `last_error` within
+seconds. The pending start window is the one piece of panel-own state,
+and it lives provider-side, flowing through the snapshots like
+everything else.

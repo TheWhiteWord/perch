@@ -101,6 +101,25 @@ and place them under the task(s) they affect.
   service answers; the UI renders it and never invents it.
 - Intent logging format: `intent: Preload('embedding')` (see
   `intents.py::_Intent.__str__`).
+- **T04 done (live).** The dispatch chain is
+  `app.py::_executor_for(intent)` → worker thread → `executors/swap.py`
+  function; only enabled intents reach it. T06 plugs the comfy
+  executors into the same chain — comfy pending will need a
+  `set_comfy_pending` on the hub mirroring `set_swap_pending`
+  (`Pending` lives in the section snapshot either way).
+- **Pending start window (verified live)**: `SwapStart()` sets
+  provider-side `Pending.STARTING` at click, clears it on the first
+  `/health` answer (~1 s here); a `/health` answer at click time skips
+  the spawn entirely (swap came back on its own). Timeout is 30 s, then
+  the reachable/unreachable state is the honest verdict.
+- **SwapStop safety (verified live with a fake listener)**: pid from
+  `ss -ltnp`, cmdline verified before SIGTERM — a non-llama-swap
+  process on `:8080` is refused with a log line and left alive. The
+  refusal path is the guarantee that the `bella` swap on `:8000` can
+  never be touched (it was not running during the T04 pass; :8000 was
+  confirmed untouched).
+- `OpenSwapUi()` opens the session browser via `xdg-open` — verified
+  live (a tab is the designed behavior).
 - **T03 facts T04 builds on (live-verified 2026-12-07):**
   - The `:8080` daemon currently running was spawned during T03
     verification with the exact `SwapStart()` spawn
@@ -115,9 +134,9 @@ and place them under the task(s) they affect.
     error row into `last_error` — executors need not report errors
     themselves, the snapshot does it.
   - Pending ("starting…") is provider-side knowledge per the plan:
-    `SwapProvider._emit` currently hardcodes `pending=None` — T04 adds
-    the field + setter so the executor's `SwapStart()` marks it and the
-    `/health` answer clears it.
+    `SwapProvider.set_pending()` + hub `set_swap_pending()` exist and
+    are wired to the executor's `SwapStart()` (see the T04 block
+    below).
 
 ## T07 / T08 — integration pass, packaging
 

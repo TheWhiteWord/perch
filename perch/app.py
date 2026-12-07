@@ -1,7 +1,8 @@
 """App wiring — the only place providers and UI meet. The live hub
 feeds the panel (swap section live, comfy mocked); the full mock
-remains available for UI work: `PERCH_PROVIDER=mock`. Intents are
-received here; executors wire in at this boundary, never in `ui/`."""
+remains available for UI work: `PERCH_PROVIDER=mock`. Intents execute
+here at the boundary, never in `ui/`: swap intents are live
+(`executors/swap.py`), comfy executors land with the comfy backend."""
 
 from __future__ import annotations
 
@@ -10,10 +11,13 @@ import ctypes.util
 import os
 import signal
 import sys
+import threading
 from pathlib import Path
 
 from gi.repository import Adw, GdkX11, GLib, Gtk
 
+from perch import intents
+from perch.executors import swap as swap_exec
 from perch.provider import Provider
 from perch.provider_hub import ProviderHub
 from perch.provider_mock import MockProvider
@@ -151,6 +155,37 @@ class PerchApp(Adw.Application):
     def _on_intent(self, intent, enabled: bool) -> None:
         note = "" if enabled else " (disabled in this state)"
         print(f"intent: {intent}{note}", flush=True)
+        if not enabled:
+            return
+        action = self._executor_for(intent)
+        if action is not None:
+            # never on the main loop: HTTP and subprocess work blocks GTK
+            threading.Thread(target=action, daemon=True).start()
+
+    def _executor_for(self, intent):
+        """Swap intents execute live; comfy executors wire in the same
+        way. Only enabled intents reach here (the UI filters the rest)."""
+        if isinstance(intent, intents.SwapStart):
+            return lambda: swap_exec.start_daemon(self._set_swap_pending)
+        if isinstance(intent, intents.SwapStop):
+            return swap_exec.stop_daemon
+        if isinstance(intent, intents.Preload):
+            return lambda: swap_exec.preload(intent.id)
+        if isinstance(intent, intents.Unload):
+            return lambda: swap_exec.unload(intent.id)
+        if isinstance(intent, intents.UnloadAll):
+            return swap_exec.unload_all
+        if isinstance(intent, intents.PauseAll):
+            return swap_exec.pause_all
+        if isinstance(intent, intents.Resume):
+            return swap_exec.resume
+        if isinstance(intent, intents.OpenSwapUi):
+            return swap_exec.open_swap_ui
+        return None  # comfy intents: executors land with the comfy backend
+
+    def _set_swap_pending(self, pending) -> None:
+        if isinstance(self._provider, ProviderHub):
+            self._provider.set_swap_pending(pending)
 
 
 def main() -> None:
