@@ -1,0 +1,274 @@
+"""The StatusNotifierItem — the tray half of the app.
+
+Hand-rolled on `Gio` (no SNI library exists for this stack). The verified
+surface is in `docs/stack-and-deps.md` → Top bar and
+`tests/desktop/test-tray-icon-render.py`; the hostile details it records
+are load-bearing here: the host drops items without a `Menu` property
+(exposed as the /NO_DBUSMENU sentinel), and single left-click is dead
+while no menu is attached — double-click is the decided activation.
+
+The ring is the same gauge the panel header shows, re-rendered per
+snapshot (arc = VRAM used of the card; danger = swap unreachable,
+warning = paused or crashed-empty, neutral otherwise; dimmed when the
+reading is stale). No timer of its own — it only ever reacts to
+snapshots.
+"""
+
+from __future__ import annotations
+
+import math
+
+import cairo
+from gi.repository import Gio, GLib
+
+from perch import state
+
+BUS_ITEM = "org.kde.StatusNotifierItem-perch"
+OBJ_PATH = "/StatusNotifierItem"
+WATCHER = "org.kde.StatusNotifierWatcher"
+
+_ICON_SIZES = (16, 24, 32, 48, 64)
+
+# Mockup palette (`specs/perch_approach_b_final_candidate.html` → trayIcon):
+# neutral = text-primary, warning/danger = fill-warning/fill-danger.
+_NEUTRAL = (0.96, 0.96, 0.96)
+_WARNING = (0.98, 0.70, 0.08)  # #fbb315
+_DANGER = (0.78, 0.22, 0.22)  # #c83839
+_TRACK_ALPHA = 0.30
+_STALE_ALPHA = 0.40
+
+_NODE_XML = """
+<node name="StatusNotifierItem">
+  <interface name="org.kde.StatusNotifierItem">
+    <property name="Category" type="s" access="read"/>
+    <property name="Id" type="s" access="read"/>
+    <property name="Title" type="s" access="read"/>
+    <property name="Status" type="s" access="read"/>
+    <property name="IconName" type="s" access="read"/>
+    <property name="AttentionIconName" type="s" access="read"/>
+    <property name="IconPixmap" type="a(iiay)" access="read"/>
+    <property name="AttentionIconPixmap" type="a(iiay)" access="read"/>
+    <property name="IconThemePath" type="s" access="read"/>
+    <property name="Menu" type="o" access="read"/>
+    <property name="WindowId" type="i" access="read"/>
+    <property name="ItemIsMenu" type="b" access="read"/>
+    <property name="ToolTip" type="(sa(iiay)ss)" access="read"/>
+    <method name="Activate">
+      <arg type="i" direction="in" name="x"/>
+      <arg type="i" direction="in" name="y"/>
+    </method>
+    <method name="SecondaryActivate">
+      <arg type="i" direction="in" name="x"/>
+      <arg type="i" direction="in" name="y"/>
+    </method>
+    <method name="Scroll">
+      <arg type="i" direction="in" name="delta"/>
+      <arg type="s" direction="in" name="orientation"/>
+    </method>
+    <signal name="NewTitle"/>
+    <signal name="NewIcon"/>
+    <signal name="NewToolTip"/>
+    <signal name="NewStatus">
+      <arg type="s" name="status"/>
+    </signal>
+  </interface>
+</node>
+"""
+
+
+def ring_pixmap_args(size: int, frac: float, color, dim: bool):
+    """One ARGB32 pixmap of the ring at `size` — SNI a(iiay) inner tuple.
+    Geometry mirrors the mockup's tray SVG: viewBox 64, r=24, stroke 8."""
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
+    cr = cairo.Context(surface)
+    s = size / 64.0
+    cx = cy = 32.0 * s
+    r = 24.0 * s
+    alpha = _STALE_ALPHA if dim else 1.0
+
+    cr.set_line_width(8.0 * s)
+    cr.set_line_cap(cairo.LINE_CAP_ROUND)
+    cr.arc(cx, cy, r, 0.0, 2.0 * math.pi)
+    cr.set_source_rgba(*_NEUTRAL, _TRACK_ALPHA * alpha)
+    cr.stroke()
+    if frac > 0.0:
+        cr.arc(cx, cy, r, -math.pi / 2, -math.pi / 2 + frac * 2.0 * math.pi)
+        cr.set_source_rgba(*color, alpha)
+        cr.stroke()
+
+    # cairo gives premultiplied native-endian ARGB; SNI wants
+    # non-premultiplied network-byte-order ARGB32
+    stride = surface.get_stride()
+    data = surface.get_data()
+    out = bytearray()
+    for y in range(size):
+        row = data[y * stride:(y + 1) * stride]
+        for x in range(size):
+            b, g, r_, a = row[4 * x:4 * x + 4]
+            if a == 0:
+                out += b"\x00\x00\x00\x00"
+            else:
+                rr = min(255, (r_ * 255 + a // 2) // a)
+                gg = min(255, (g * 255 + a // 2) // a)
+                bb = min(255, (b * 255 + a // 2) // a)
+                out += bytes((a, rr, gg, bb))
+    return (size, size, out)
+
+
+class TrayItem:
+    """Owns the bus name, serves the SNI interface, renders the ring."""
+
+    def __init__(self, on_activate, on_secondary):
+        self._on_activate = on_activate
+        self._on_secondary = on_secondary
+        self._conn = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        self._props = {
+            "Category": GLib.Variant("s", "SystemServices"),
+            "Id": GLib.Variant("s", "perch"),
+            "Title": GLib.Variant("s", "perch"),
+            "Status": GLib.Variant("s", "Active"),
+            "IconName": GLib.Variant("s", ""),
+            "AttentionIconName": GLib.Variant("s", ""),
+            "IconPixmap": GLib.Variant("a(iiay)", []),
+            "AttentionIconPixmap": GLib.Variant("a(iiay)", []),
+            "IconThemePath": GLib.Variant("s", ""),
+            "Menu": GLib.Variant("o", "/NO_DBUSMENU"),
+            "WindowId": GLib.Variant("i", 0),
+            "ItemIsMenu": GLib.Variant("b", False),
+            "ToolTip": GLib.Variant("(sa(iiay)ss)", ("", [], "perch", "")),
+        }
+        self._icon_signature = None
+        self._watcher_logged = False
+        Gio.bus_own_name_on_connection(
+            self._conn, BUS_ITEM, Gio.BusNameOwnerFlags.NONE, None, None
+        )
+        interface = Gio.DBusNodeInfo.new_for_xml(_NODE_XML).interfaces[0]
+        self._reg_id = self._conn.register_object(
+            OBJ_PATH, interface, self._handle_call, None, None
+        )
+        self._sub_id = self._conn.signal_subscribe(
+            None, "org.freedesktop.DBus", "NameOwnerChanged",
+            "/org/freedesktop/DBus", None, Gio.DBusSignalFlags.NONE,
+            self._on_owner_changed,
+        )
+        self._register()
+
+    def update(self, snap: state.Snapshot) -> None:
+        """Re-render the ring + tooltip for this snapshot; skip identical."""
+        swap = snap.swap
+        any_loaded = any(m.state is state.ModelLoadState.LOADED for m in swap.models)
+        if not swap.reachable:
+            color = _DANGER
+        elif swap.paused or (swap.last_error and not any_loaded):
+            color = _WARNING
+        else:
+            color = _NEUTRAL
+        card = snap.card
+        frac = min(card.used_gib / card.total_gib, 1.0) if card.total_gib else 0.0
+        signature = (color, card.stale, round(frac, 3), tooltip_words(snap))
+        if signature == self._icon_signature:
+            return
+        self._icon_signature = signature
+
+        pixmaps = [
+            ring_pixmap_args(size, frac, color, card.stale)
+            for size in _ICON_SIZES
+        ]
+        self._props["IconPixmap"] = GLib.Variant("a(iiay)", pixmaps)
+        self._props["ToolTip"] = GLib.Variant(
+            "(sa(iiay)ss)", ("", [], "perch", tooltip_words(snap))
+        )
+        self._emit("NewIcon")
+        self._emit("NewToolTip")
+
+    def close(self) -> None:
+        if self._reg_id:
+            self._conn.unregister_object(self._reg_id)
+            self._reg_id = 0
+        if self._sub_id:
+            self._conn.signal_unsubscribe(self._sub_id)
+            self._sub_id = 0
+
+    # --- D-Bus plumbing ------------------------------------------------
+
+    def _handle_call(self, conn, sender, path, iface, method, params, invocation):
+        if iface == "org.freedesktop.DBus.Properties":
+            if method == "Get":
+                key = params.unpack()[1]
+                if key in self._props:
+                    invocation.return_value(GLib.Variant("(v)", (self._props[key],)))
+                else:
+                    invocation.return_dbus_error(
+                        "org.freedesktop.DBus.Error.InvalidArgs",
+                        f"No such property {key}",
+                    )
+            else:  # GetAll
+                invocation.return_value(GLib.Variant("(a{sv})", (self._props,)))
+            return
+        if method == "Activate":
+            self._on_activate()
+            invocation.return_value(None)
+        elif method == "SecondaryActivate":
+            self._on_secondary()
+            invocation.return_value(None)
+        elif method == "Scroll":
+            invocation.return_value(None)
+        else:
+            invocation.return_dbus_error(
+                "org.freedesktop.DBus.Error.UnknownMethod", method
+            )
+
+    def _register(self) -> None:
+        try:
+            owner = self._conn.call_sync(
+                "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                "org.freedesktop.DBus", "GetNameOwner",
+                GLib.Variant("(s)", (WATCHER,)), GLib.VariantType("(s)"),
+                Gio.DBusCallFlags.NONE, -1, None,
+            ).unpack()[0]
+        except GLib.Error:
+            owner = None
+        if owner is None:
+            if not self._watcher_logged:
+                print("tray: no StatusNotifierWatcher — panel only", flush=True)
+                self._watcher_logged = True
+            return
+        self._conn.call_sync(
+            owner, "/StatusNotifierWatcher", WATCHER,
+            "RegisterStatusNotifierItem", GLib.Variant("(s)", (BUS_ITEM,)),
+            None, Gio.DBusCallFlags.NONE, -1, None,
+        )
+        self._watcher_logged = False
+
+    def _on_owner_changed(self, conn, sender, path, iface, signal, params):
+        name, _old, new = params.unpack()
+        if name == WATCHER and new:
+            self._register()
+
+    def _emit(self, name: str) -> None:
+        self._conn.emit_signal(
+            None, OBJ_PATH, "org.kde.StatusNotifierItem", name, None
+        )
+
+
+def tooltip_words(snap: state.Snapshot) -> str:
+    """One honest line for the host's tooltip."""
+    swap = snap.swap
+    card = snap.card
+    if not swap.reachable:
+        return "swap unreachable"
+    words = []
+    if swap.paused:
+        words.append("paused")
+    if swap.last_error and not any(
+        m.state is state.ModelLoadState.LOADED for m in swap.models
+    ):
+        words.append(swap.last_error)
+    if snap.comfy.job_id is not None:
+        words.append("render running")
+    if snap.comfy.pending is state.Pending.STARTING:
+        words.append("ComfyUI starting")
+    reading = f"{card.used_gib:.1f} of {card.total_gib:.0f} GiB"
+    if card.stale:
+        reading += " (stale reading)"
+    return " — ".join(words + [reading])

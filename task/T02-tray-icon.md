@@ -21,16 +21,16 @@ semantics.
 
 ## Steps
 
-1. `perch/tray.py` — SNI item hand-rolled on `Gio` (no SNI library exists for
+1. [x] `perch/tray.py` — SNI item hand-rolled on `Gio` (no SNI library exists for
    this stack): `RegisterStatusNotifierItem` with the watcher
    (`org.kde.StatusNotifierWatcher`), `Id`/`Menu` properties exposed,
    `Activate`/`SecondaryActivate`/`Scroll` handlers.
-2. The ring icon: SVG rendered per snapshot — arc = VRAM used of 16 GiB;
+2. [x] The ring icon: SVG rendered per snapshot — arc = VRAM used of 16 GiB;
    color: danger = swap unreachable, warning = paused or crashed-empty,
    neutral otherwise; dim when the reading is stale. Redraw on snapshot
    updates only (no timer of its own).
-3. Degrade gracefully: no watcher on the bus → log once, panel still works.
-4. `docs/app.md` updated (tray module, activation semantics).
+3. [x] Degrade gracefully: no watcher on the bus → log once, panel still works.
+4. [x] `docs/app.md` updated (tray module, activation semantics).
 
 ## Acceptance
 
@@ -43,3 +43,42 @@ semantics.
 ## Revert
 
 Delete `perch/tray.py` and the `app.py` wiring lines; panel unaffected.
+
+## Final Brief
+
+**Landed:** `perch/tray.py` — the SNI item on `Gio`, following the verified
+surface of `tests/desktop/test-tray-icon-render.py` exactly: bus name
+`org.kde.StatusNotifierItem-perch` at `/StatusNotifierItem`,
+`RegisterStatusNotifierItem` with the watcher, re-registration on
+`NameOwnerChanged` (watcher restarts), `Menu` exposed as `/NO_DBUSMENU`
+(the verified sentinel — avoids the silent-drop trap), `ItemIsMenu=False`,
+double-click `Activate` and middle-click `SecondaryActivate` both present
+the panel. The ring is drawn with cairo into ARGB32 `IconPixmap`s at 5
+sizes (16–64) per snapshot — same geometry language as the panel ring
+(viewBox 64, r=24, stroke 8, round caps), mockup palette (neutral white,
+amber #fbb315, red #c83839), stale dim at 0.4 alpha; identical snapshots
+are skipped (change signature), no timer of its own. `app.py`: hide-on-
+close + `hold()` — closing the panel hides it, the app keeps observing;
+SIGTERM/Ctrl+C is the stop path. Watcher absent → logged once ("tray: no
+StatusNotifierWatcher — panel only"), registration auto-retries when it
+appears.
+
+**Deviation (reason):** the ring is cairo-rendered in-memory to
+`IconPixmap` rather than written as SVG files for `IconThemePath` — same
+vector output per snapshot, no temp files, no librsvg dependency, no
+icon-cache staleness risk.
+
+**Verified live (GNOME 46 X11, appindicator v58):** item appears in
+`RegisteredStatusNotifierItems`; `Menu` = `/NO_DBUSMENU`; `IconPixmap`
+serves 5 sizes; `ToolTip` tracks the live reading ("11.2 of 16 GiB" at
+check time); bus-called `Activate`/`SecondaryActivate` return OK with the
+panel present; item still registered and app alive after 12 s (past the
+Menu-property drop window). Ring colors per state verified
+programmatically (neutral/red/amber/dim). The no-watcher path is code-
+parity with the probe's verified WATCHER_MISSING behavior (removing the
+watcher needs a shell restart — not exercised this session).
+
+**Open (flagged to T07/T08):** the design has no quit surface — closing
+only hides to tray; SIGTERM works but is not user-facing. If a quit path
+is wanted (e.g. middle-click-to-quit or a panel menu), it is a design
+addition to decide before the integration pass.

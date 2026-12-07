@@ -3,26 +3,29 @@
 Per-task entries for whatever later tasks need to know. Keep entries short
 and place them under the task(s) they affect.
 
-## T02 — tray icon
+## T02 — tray icon (done; notes for what follows)
 
-- Closing the panel window currently **quits the app** (Gtk.Application
-  default: last window gone → run() returns). When the tray lands, switch
-  to hide-on-close + `app.hold()` so the SNI item survives with the window
-  hidden; Activate toggles window visibility.
-- The window shell (user-reviewed) is undecorated with a transparent
-  background: the panel draws itself as a translucent rounded card
-  (`ui/style.css` `.panel`; alpha 0.85). A floating close X (top-right,
-  `app.py` overlay) stays the window's only chrome — the tray's Activate
-  shows/hides this same window. Note: X-level `XGetImage` reads such ARGB
-  redirected windows as empty; judge rendering on the composited screen,
-  not via XGetImage.
-- The panel is plain window content (`Panel` widget in a 348px
-  `Gtk.ApplicationWindow`) — reuse it as the Activate target; nothing in
-  `ui/` assumes a popover mechanism.
-- The ring's geometry/color rules live in `perch/ui/card_room.py`
-  (`_draw_ring`): arc = used/total, amber past 85%, opacity 0.35 when
-  stale, neutral otherwise. The tray SVG should mirror those rules exactly
-  (they come from the design's render matrix).
+- Close-to-tray implemented: `window.connect("close-request")` → hide +
+  return True; `app.hold()` keeps the app alive; `TrayItem` in `tray.py`
+  (bus name `org.kde.StatusNotifierItem-perch`). Activate and
+  SecondaryActivate both present the panel.
+- The tray ring colors derive from the same snapshot rules the panel
+  light uses (danger = unreachable, warning = paused/crashed-empty,
+  neutral otherwise, dim when stale) — T03/T05 providers only feed
+  snapshots; no tray-side logic needed.
+- X-level `XGetImage` reads ARGB redirected windows as empty — judge the
+  shell rendering on the composited screen, not via XGetImage.
+
+## T07 / T08 — integration pass, packaging
+
+- **No quit surface exists in the design**: closing the panel hides to
+  tray; SIGTERM is the only stop path. If a user-facing quit is wanted,
+  it is a design addition to decide before the T07 pass (see the T02
+  Final Brief).
+- The tray degrades but the degrade path (watcher absent) was verified by
+  code parity with `tests/desktop/test-tray-icon-render.py`, not live this
+  session — the T07 failure pass can cover it if it wants the watcher
+  gone for a moment.
 
 ## T03 / T05 — providers
 

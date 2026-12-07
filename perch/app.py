@@ -11,6 +11,7 @@ from gi.repository import Adw, Gtk
 
 from perch.provider import Provider
 from perch.provider_mock import MockProvider
+from perch.tray import TrayItem
 from perch.ui.panel import Panel
 
 _APP_ID = "org.perch.Panel"
@@ -24,6 +25,8 @@ class PerchApp(Adw.Application):
         super().__init__(application_id=_APP_ID)
         self._provider = provider
         self._panel = None
+        self._window = None
+        self._tray = None
 
     def do_activate(self) -> None:  # noqa: N802 — PyGObject vfunc naming
         window = Gtk.ApplicationWindow(application=self)
@@ -59,12 +62,30 @@ class PerchApp(Adw.Application):
         overlay.set_child(self._panel)
         overlay.add_overlay(close)
         window.set_child(overlay)
+        # the app lives in the tray: closing the panel hides it, the app
+        # keeps observing (it is never the thing that stops the machine)
+        window.connect("close-request", self._on_close_request)
+        self._window = window
         window.present()
+        self.hold()
+        self._tray = TrayItem(
+            on_activate=self._show_panel, on_secondary=self._show_panel
+        )
         self._provider.start(self._on_snapshot)
+
+    def _on_close_request(self, _window) -> bool:
+        _window.hide()
+        return True
+
+    def _show_panel(self) -> None:
+        if self._window is not None:
+            self._window.present()
 
     def _on_snapshot(self, snap) -> None:
         if self._panel is not None:
             self._panel.update(snap)
+        if self._tray is not None:
+            self._tray.update(snap)
 
     def _on_intent(self, intent, enabled: bool) -> None:
         note = "" if enabled else " (disabled in this state)"
@@ -72,5 +93,10 @@ class PerchApp(Adw.Application):
 
 
 def main() -> None:
+    import signal
+
+    # dev convenience: Ctrl+C terminates (with the tray the app outlives
+    # the window; SIGTERM is the designed stop path)
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
     app = PerchApp(MockProvider())
     sys.exit(app.run(None))

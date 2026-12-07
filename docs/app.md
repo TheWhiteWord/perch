@@ -23,8 +23,27 @@ a `libstdc++` that breaks typelib loading; the user's session is unaffected.
 The panel is a popover-shaped shell: an undecorated window whose background
 is transparent, with the panel drawn as a rounded translucent card
 (background at 85% — the desktop shows through slightly). The app name is
-not shown; a floating close X sits top-right inside the card. Until the
-tray lands, closing the window quits the app.
+not shown; a floating close X sits top-right inside the card. Closing the
+panel hides it — the app keeps running from the tray.
+
+## Tray
+
+The top bar hosts a `StatusNotifierItem` (`perch/tray.py`, hand-rolled on
+`Gio`): the ring gauge as the icon — arc = VRAM used of the card; color:
+red = swap unreachable, amber = paused or crashed-empty, neutral
+otherwise; dimmed when the reading is stale. The tooltip carries one
+honest line (state words + the reading). Re-rendered on snapshot updates
+only; identical snapshots are skipped, and it runs no timer of its own.
+
+- **Double-click → `Activate` → presents the panel** (GNOME's host
+  leaves single left-click dead without a D-Bus menu; decided: no menu
+  server). Middle-click (`SecondaryActivate`) also presents.
+- The `Menu` property is exposed as `/NO_DBUSMENU` — the host drops
+  items without it (`docs/stack-and-deps.md` → Top bar).
+- No watcher on the bus → logged once, the panel still works;
+  registration retries when the watcher appears.
+- The app outlives its window (hide-on-close + `hold()`); SIGTERM is the
+  stop path.
 
 The mock provider cycles the six render-matrix states every 4 s
 (`normal → preloading → down → paused → crash → render`). Forcing one:
@@ -76,6 +95,7 @@ providers (mock now, live adapters later)        ui/ (pure presentation)
 | `provider.py` | Snapshot-source interface |
 | `provider_mock.py` | Six-state cycling mock, `PERCH_MOCK_STATE` override |
 | `app.py` | Application lifecycle, provider→UI wiring, intent logging |
+| `tray.py` | SNI tray item: ring icon, registration, Activate handling |
 | `ui/panel.py` | Popover composition: header, banners, both sections |
 | `ui/card_room.py` | VRAM ring gauge + usage bar (amber past 85%, stale dim) |
 | `ui/lights.py` | Indicator light + busy pulse, queue-depth dots |
