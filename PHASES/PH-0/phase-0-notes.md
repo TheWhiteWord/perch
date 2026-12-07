@@ -326,5 +326,32 @@ Critical findings, deviations and issues by task. Append under the affected task
 - Revert: remove `--mode streaming` from the pocket_tts cmd; the plugin degrades
   gracefully (stream 400 → per-sentence synthesize fallback).
 
+---
+
+## Task 6 — Confirm the whole plane from one place
+
+**Phase 0 gate: PASSED (2026-12-07). All six tasks closed.**
+
+- **One place verified:** `/v1/models` = exactly the 7 phase-0 models;
+  `/running` = request-triggered loads only; `/api/performance` = per-device
+  series (system, cpu:0–15, net:enp7s0, pci GPU).
+- **Kill switch verified:** swap down → LLM (APIConnectionError), TTS and ASR
+  (Connection refused) all dead; restart → `{"running":[]}`, zero children,
+  first request lazily loads. Nothing eager.
+- **ComfyUI independence is structural:** not in swap config/models/process tree
+  (no `comfy`/`8188` references). It was NOT running during the check (only the
+  idle comfy-mcp wrapper) — "unaffected" is proven by construction, not by
+  observation of a live instance.
+- **Menu ceilings (post-T5 findings, Hermes-side, out of perch scope per user):**
+  desktop Settings → Voice uses a hardcoded provider list — plugin TTS/STT never
+  appear there regardless of restarts. Working selection surfaces: CLI picker
+  (`hermes tools`), gateway web dashboard (live schema), and
+  `hermes config set tts.provider|stt.provider`. STT plugin rows do not exist
+  anywhere in this Hermes version (no `_PLUGIN_ROW_BUILDERS` STT entry, no
+  dynamic `stt.provider` options) — upstream gap, not fixable locally.
+  Voices switch one-liner style: `tts.pocket_tts.voice` (alba|anna),
+  `tts.qwen3_tts.voice` (bella|clara).
+- Machine state: swap running on :8080 for phase 1.
+
 
 
