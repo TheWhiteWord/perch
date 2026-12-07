@@ -13,8 +13,9 @@ renderable, no networking. The tray comes in T02.
 
 ## Preconditions
 
-- Decisions fixed in `specs/ui-design.md` → Intents (11 intents incl.
-  `CancelJob(id)` and `Free()`) — the contract is frozen; do not redesign.
+- Decisions fixed in `specs/ui-design.md` → Intents (14 intents incl.
+  `SwapStart()`/`SwapStop()` daemon lifecycle, `CancelJob(id)` and `Free()`)
+  — the contract is frozen; do not redesign.
 - Run environment note: **in agent-sandboxed shells, launch perch with
   `LD_LIBRARY_PATH` unset** (the sandbox's bundled libstdc++ breaks typelib
   loading). The user's session is unaffected. Record the run command in
@@ -26,7 +27,7 @@ renderable, no networking. The tray comes in T02.
    reachable/unreachable, stale, paused (swap), idle/starting/ready/stopped,
    pending local actions, last-error slot; card-room reading with a
    "when read" field (the freshest-of-two pick needs it in T03/T05).
-2. `perch/intents.py` — the 11 typed intents, exact names from the design.
+2. `perch/intents.py` — the 14 typed intents, exact names from the design.
 3. `perch/provider.py` — the snapshot-source interface; `perch/provider_mock.py`
    — cycles the six render-matrix states automatically, `PERCH_MOCK_STATE`
    env override for forcing one (dev-only affordance).

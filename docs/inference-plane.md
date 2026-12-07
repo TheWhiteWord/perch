@@ -25,13 +25,14 @@ start it and nothing loads until a request asks for it (verified).
   v197, not v279. Doc and schema lookups must use v279's own material: the GitHub
   tag `v279` / release tarball, or swap's self-documentation MCP server
   (`GET /api/mcp`, header-based protocol).
-- **Startup:** nothing starts swap persistently — no unit, no autostart; it is
-  started by hand and stopped by hand (occurred in practice at the stage-0
-  check: inference was down until started manually). *Unresolved — see
-  `docs/open/inference/swap-startup.md`.* An unrelated user script
-  (`~/.local/bin/bella`, the Bella voice assistant) runs its own swap on
-  `:8000` and `pkill`s any `llama-server` on exit — not part of this plane,
-  but it can disturb it.
+- **Startup:** nothing starts swap persistently — no unit, no boot autostart.
+  It is started on demand: from perch's Start button (user-initiated spawn,
+  `task/integration-plan.md` → Stage 0 decisions) or by hand from a terminal.
+  perch's own session autostart never starts it — perch boots as an observer
+  and shows "unreachable" with Start enabled until asked. An unrelated user
+  script (`~/.local/bin/bella`, the Bella voice assistant) runs its own swap
+  on `:8000` and `pkill`s any `llama-server` on exit — not part of this
+  plane, but it can disturb it.
 - **Config quirks:** listen is a `-listen` flag only; the config's `server:` block
   is dead (harmless today — it coincides with the default `:8080`) — see
   `docs/open/inference/swap-config-dead-keys.md`. No profiles are defined

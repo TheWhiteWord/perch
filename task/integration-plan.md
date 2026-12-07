@@ -173,6 +173,12 @@ task, in `task/`, each with objective, steps, acceptance, revert).
 4. Manual Free-VRAM button: **in scope** — `Free()` added to the contract
    (`POST /free`).
 5. Parser unit tests: **confirmed** as written in Test practice.
+6. Server start/stop buttons: **in scope** — the swap section gains
+   `SwapStart()` (detached daemon spawn, the boot-time answer to "who starts
+   swap") and `SwapStop()` (daemon kill); ComfyUI's start already shows when
+   stopped. perch's *boot path* is unchanged — it still starts as an
+   observer and never auto-starts a server; these are user-initiated
+   buttons. Closes `docs/open/inference/swap-startup.md`.
 
 **Verification results:** the assumptions were checked live and hold —
 recorded in the Stage 1–3 task files (SSE replay shape, environment caveats).
@@ -205,15 +211,21 @@ executed; tray icon renders with the `Menu` property present.
   (`/running`, `/v1/models`, `/api/performance`, `/api/version`, activity for
   errors) as reconnect backfill. Parses into `SwapSnapshot` at the boundary;
   discards unused fields immediately.
-- `executors/swap.py`: the six swap intents as direct HTTP calls
+- `executors/swap.py`: the swap intents as direct HTTP calls
   (`capabilities.md` → llama-swap capabilities table names each endpoint;
-  preload = `GET /props?model=<id>` — ignore the child's 404 body).
+  preload = `GET /props?model=<id>` — ignore the child's 404 body), plus the
+  daemon lifecycle: `SwapStart()` = detached spawn of the swap binary with
+  the production config (verified stage 0) with a pending "starting…" window
+  until `/health` answers; `SwapStop()` = resolve the `:8080` listener's pid,
+  verify it is `llama-swap`, SIGTERM (never other swap instances — the
+  `bella` one on `:8000`).
 - `tests/unit/`: parser tests with recorded payloads.
 
 **Acceptance:** against live swap — rows match `/running` truth; preload and
-unload buttons act on the real service; paused renders as paused (not idle);
-swap down renders as unreachable with ComfyUI unaffected; the crash path shows
-the last error, never "all good"; stale card readings dim.
+unload buttons act on the real service; start from the panel when the daemon
+is down and stop when it is up (round-trip); paused renders as paused (not
+idle); swap down renders as unreachable with ComfyUI unaffected; the crash
+path shows the last error, never "all good"; stale card readings dim.
 
 ### Stage 3 — ComfyUI backend
 

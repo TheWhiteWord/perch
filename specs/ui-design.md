@@ -17,8 +17,8 @@ handoff that was cut short), so implementers do not have to parse its JS.
    card-room header (ring with "X.X of 16", thin usage bar, amber past 85%,
    "card reading stale" label when dimmed). Then state banners when present.
    Then two independent sections:
-   - **llama-swap:** indicator light, action icon-buttons (pause/resume,
-     unload-all, open swap UI), collapsed "Models" expander.
+   - **llama-swap:** indicator light, action icon-buttons (start/stop daemon,
+     pause/resume, unload-all, open swap UI), collapsed "Models" expander.
    - **ComfyUI:** indicator light + queue dots, action icon-buttons
      (start/stop/restart, cancel current job — shown only while a job runs,
      free VRAM, open ComfyUI), collapsed "More" expander.
@@ -49,27 +49,31 @@ handoff that was cut short), so implementers do not have to parse its JS.
 |---|---|---|
 | Normal | neutral arc, some VRAM | both sections green; loaded chips lit |
 | Preloading | neutral arc | starting chip pulses amber |
-| Swap down | red arc | red "swap unreachable" banner; swap actions disabled, section dimmed; ComfyUI unaffected |
+| Swap down | red arc | red "swap unreachable" banner; swap actions disabled **except Start**; section dimmed; ComfyUI unaffected |
 | Paused | amber arc | amber "inference stopped" banner; resume button offered |
 | Model crashed | amber arc | amber error line ("X failed to start") + logs link; chips empty — never "all good" |
 | Render running | neutral arc, high | ComfyUI light busy-pulses; queue dots = pending depth; swap section unaffected |
 
 ## Intents (exact, from the mockup — these are the contract)
 
-`Preload(id)` · `Unload(id)` · `PauseAll()` · `Resume()` · `UnloadAll()` ·
-`OpenSwapUi()` · `ComfyStart()` · `ComfyStop()` · `ComfyRestart()` ·
-`OpenComfyUi()` · `CancelJob(id)` · `Free()`
+`SwapStart()` · `SwapStop()` · `Preload(id)` · `Unload(id)` · `PauseAll()` ·
+`Resume()` · `UnloadAll()` · `OpenSwapUi()` · `ComfyStart()` · `ComfyStop()` ·
+`ComfyRestart()` · `OpenComfyUi()` · `CancelJob(id)` · `Free()`
 
 Plus two pure-UI toggles (Models / More expansion) that emit nothing.
-`CancelJob` cancels ComfyUI's current job (id from `/api/jobs`); its button
-appears only while a job is running. `Free` is the manual VRAM-release button
-(`POST /free {unload_models, free_memory}`). Swap-side in-flight cancellation
-(`POST /api/inflight/{id}/cancel`) is not in the design — no surface asks for it.
+`SwapStart`/`SwapStop` are daemon lifecycle (spawn / kill — no endpoint
+exists; see the contract mapping); `ComfyStart` shows when stopped,
+restart/stop when running. `CancelJob` cancels ComfyUI's current job (id from
+`/api/jobs`); its button appears only while a job is running. `Free` is the
+manual VRAM-release button (`POST /free {unload_models, free_memory}`).
+Swap-side in-flight cancellation (`POST /api/inflight/{id}/cancel`) is not in
+the design — no surface asks for it.
 
 ## Contract mapping — what feeds each element (capabilities rows)
 
 | Element in the design | Data source (`research/capabilities.md`) |
 |---|---|
+| Swap start/stop buttons | no endpoint — daemon lifecycle: start = detached spawn of the swap binary with the production config (verified stage 0); stop = resolve the `:8080` listener's pid, verify it is `llama-swap`, SIGTERM. Never touches other swap instances (e.g. the `bella` one on `:8000`) |
 | Card-room ring/bar (header + tray arc) | freshest of the two device-wide readings: swap `/api/performance` GPU mem (fresh while a swap model is loaded) and ComfyUI's `vram_free` (fresh while ComfyUI runs); stale only when both are blind (`task/integration-plan.md` → Stage 0 decisions) |
 | Swap section light | `/running` + `/v1/models` states (or SSE `modelStatus`) |
 | Swap banner (paused) | SSE `pauseChanged` — REST cannot distinguish paused from idle |

@@ -18,8 +18,9 @@ idle with error.
 
 1. Run the matrix live, one cell at a time, recording what the panel shows:
    - swap idle / model loaded / preloading (preload via panel)
-   - swap down (stop swap) — explicit unreachable, swap actions disabled,
-     ComfyUI unaffected; restart swap → reconnects without restart of perch
+   - swap down (stop the daemon via the panel) — explicit unreachable, Start
+     enabled and every other swap action disabled, ComfyUI unaffected;
+     **start it back from the panel** → section live without restarting perch
    - paused (pause via panel) — banner, 503 on an external request; resume
    - model crashed — render the crash line from a real activity error (or
      force one on a scratch model if needed); never "all good"
