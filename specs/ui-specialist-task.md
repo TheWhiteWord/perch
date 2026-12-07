@@ -106,6 +106,12 @@ executors — nothing in your code should need to change for that.
 
 ## Phase A — mockups in chat first (no code committed)
 
+**Update: Phase A is complete.** The chosen design is approach B, refined to a
+final candidate: `specs/perch_approach_b_final_candidate.html` (interactive
+six-state mockup — the visual source of truth), distilled into
+`specs/ui-design.md` (the durable spec: structure, visual language, states,
+intents, contract mapping). Phase B implements against those two files.
+
 Before any implementation, present **two to four distinct design approaches**
 in chat. How you present each is your call — use whatever makes the design most
 intuitive to evaluate: chat artifacts, wireframes, or small throwaway working

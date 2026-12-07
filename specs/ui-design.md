@@ -1,0 +1,96 @@
+# perch UI design — decided
+
+**Chosen approach:** B (refined final candidate) — approved as the working design.
+**Visual source of truth:** `specs/perch_approach_b_final_candidate.html` — an
+interactive mockup of all six states; open it in a browser to see the design
+live. This doc is the durable spec distilled from it (and from the Phase A
+handoff that was cut short), so implementers do not have to parse its JS.
+**Task context:** `specs/ui-specialist-task.md` (constraints, contract, phases).
+
+## Structure — three layers, expanding by decision
+
+1. **Tray icon (the primary layer).** A ring gauge: the arc is VRAM used of
+   16 GiB; color encodes the machine state (red = swap unreachable, amber =
+   paused or crashed-with-nothing-loaded, otherwise neutral); a stale reading
+   dims it. State is readable without opening anything.
+2. **Popover panel (~320 px, compact — never a big window).** Top: a
+   card-room header (ring with "X.X of 16", thin usage bar, amber past 85%,
+   "card reading stale" label when dimmed). Then state banners when present.
+   Then two independent sections:
+   - **llama-swap:** indicator light, action icon-buttons (pause/resume,
+     unload-all, open swap UI), collapsed "Models" expander.
+   - **ComfyUI:** indicator light + queue dots, action icon-buttons
+     (start/stop/restart, open ComfyUI), collapsed "More" expander.
+3. **Detail layers (expand = a decision).**
+   - Models: per-model icon chips — loaded = green fill, starting = amber
+     pulsing, idle = neutral, all dimmed when swap is down; click a chip =
+     preload or unload intent. Footer: swap version + logs link.
+   - ComfyUI "More": the last-job line, honestly labeled ("last job used X").
+
+## Visual language
+
+- **Indicator lights over words:** on = green filled, idle = hollow,
+  warn = amber, err = red, busy = green with a slow pulse. The pulse is the
+  only animation.
+- **Banners, not dialogs:** red "swap unreachable", amber "inference stopped",
+  amber crash line with a logs link (empty is never rendered as all-good).
+- **Icons:** symbolic (the mockup uses Tabler; the GTK port uses symbolic
+  equivalents — e.g. `emblem-ok`, `media-playback-pause`, or hand-drawn
+  symbolic SVGs where nothing fits).
+- Colors follow libadwaita tokens (success/warning/danger fills and text);
+  dark/light follows the system.
+- Disabled actions dim to ~35% and log "(disabled in this state)" instead of
+  acting — wrong-state actions are never hidden, only dimmed.
+
+## The six states (the render matrix)
+
+| State | Tray ring | Popover |
+|---|---|---|
+| Normal | neutral arc, some VRAM | both sections green; loaded chips lit |
+| Preloading | neutral arc | starting chip pulses amber |
+| Swap down | red arc | red "swap unreachable" banner; swap actions disabled, section dimmed; ComfyUI unaffected |
+| Paused | amber arc | amber "inference stopped" banner; resume button offered |
+| Model crashed | amber arc | amber error line ("X failed to start") + logs link; chips empty — never "all good" |
+| Render running | neutral arc, high | ComfyUI light busy-pulses; queue dots = pending depth; swap section unaffected |
+
+## Intents (exact, from the mockup — these are the contract)
+
+`Preload(id)` · `Unload(id)` · `PauseAll()` · `Resume()` · `UnloadAll()` ·
+`OpenSwapUi()` · `ComfyStart()` · `ComfyStop()` · `ComfyRestart()` ·
+`OpenComfyUi()`
+
+Plus two pure-UI toggles (Models / More expansion) that emit nothing.
+Cancellation of in-flight requests is **not** in the design (see
+`docs/open/panel/cancel-job-button.md`).
+
+## Contract mapping — what feeds each element (capabilities rows)
+
+| Element in the design | Data source (`research/capabilities.md`) |
+|---|---|
+| Card-room ring/bar (header + tray arc) | swap `/api/performance` GPU mem — device-wide, **stale while no model is loaded**; cross-check with ComfyUI's always-fresh `vram_free` is a backend wiring decision (see `docs/open/panel/refresh-strategy.md`) |
+| Swap section light | `/running` + `/v1/models` states (or SSE `modelStatus`) |
+| Swap banner (paused) | SSE `pauseChanged` — REST cannot distinguish paused from idle |
+| Swap banner (unreachable) | connection failure, explicit |
+| Crash line + logs link | `/api/metrics/activity` `error_msg` / `logData` SSE / `/logs` |
+| Model chips (which, loaded/starting) | `/v1/models` inventory + `status.value`; starting state via `/running`/SSE |
+| ComfyUI light + queue dots | `:8188` port / `/system_stats`; `/queue` depth |
+| Last-job line | `/api/jobs` + `/api/jobs/{id}` workflow — labeled "last used" |
+| ComfyUI start/stop/restart feedback | locally-initiated pending action, then port/state; stop envelope is typed (`port_not_listening`, `unverified_process`) |
+| Version footer | `/api/version` |
+
+## Notes for the GTK port
+
+- The mockup's model names are placeholders (qwen-14b, gemma-12b, coder-7b,
+  embed, tts, asr, voice). The real inventory is the 7 configured models
+  (`docs/inference-plane.md`): 2 Qwen chat, GLM vision, embedding, pocket_tts,
+  qwen3_asr, qwen3_tts — chip icons per type (chat, vision, embedding, TTS,
+  ASR).
+- The mockup is the visual target, not code to port: its CSS/JS is
+  browser-only; everything rebuilds in GTK 4 / libadwaita per the stack
+  (`docs/stack-and-deps.md`).
+- Deeper detail layers (activity table, log view) are deliberately not
+  designed yet — the layering leaves room; design them when needed, not in
+  Phase B.
+- The tray icon must still expose the `Menu` property (GNOME drops items
+  without it) and the panel opens on `Activate` — the GNOME single-vs-double
+  click question remains open (`docs/open/panel/tray-activation-gnome.md`).

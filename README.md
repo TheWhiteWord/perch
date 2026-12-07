@@ -20,6 +20,7 @@ implementation is the next phase.
 | [`specs/directives.md`](specs/directives.md) | Engineering rules — non-negotiable, governs all code |
 | [`research/capabilities.md`](research/capabilities.md) | The UI inventory: everything the panel can show and do |
 | [`specs/ui-specialist-task.md`](specs/ui-specialist-task.md) | The task file for the UI specialist — scope, contract, deliverables |
+| [`specs/ui-design.md`](specs/ui-design.md) | The decided UI design (approach B; interactive mockup alongside) |
 | [`docs/inference-plane.md`](docs/inference-plane.md) | The environment perch runs against (llama-swap, ComfyUI, Hermes) |
 | [`docs/open/`](docs/open/README.md) | Unresolved items, one file each, by category |
 
