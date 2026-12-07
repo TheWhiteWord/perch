@@ -16,6 +16,63 @@ and place them under the task(s) they affect.
 - X-level `XGetImage` reads ARGB redirected windows as empty — judge the
   shell rendering on the composited screen, not via XGetImage.
 
+## T03 / T05 — providers
+
+- `provider.Provider` is **push-based**: `start(on_snapshot)` /
+  `stop()`; the callback must fire on the GTK main thread — background
+  threads marshal via `GLib.idle_add` (plan → Practices, threading).
+- **The wiring seam is one constructor argument**: `main()` builds
+  `PerchApp(provider)`; `_on_snapshot` fans the snapshot out to the
+  panel, the tray, and the window's shrink-to-content — the live hub
+  replaces the mock there and nowhere else.
+- `SwapSnapshot.version` renders in the swap logs footer — T03 fills it
+  from `GET /api/version` (mock shows "v279"). `ComfySnapshot.version`
+  renders in the comfy logs footer — T05 fills it from `/system_stats` →
+  `comfyui_version` (None when stopped; mock shows "0.34.2").
+- `CardReading.read_at` is `time.monotonic()` seconds — the freshest-of-two
+  pick compares readings by it. The hub (not the UI) merges.
+- Swap rendering rules the UI applies (from the design, in
+  `ui/panel.py` / `ui/section_swap.py`): `reachable=False` → red banner,
+  power toggle shows Start, every other swap control dimmed; `paused` →
+  amber banner + Resume button (paused=True implies reachable);
+  `last_error` renders as the amber crash line **only when no model is
+  loaded** (empty is never all-good).
+- `ComfySnapshot.last_error` exists for the live-but-broken case (HTTP
+  error from a running server ≠ stopped). ComfyUI refused connection →
+  `running=False`, plain stopped state — not an error.
+- The card-room "active work" yellow derives from `job_id` + any model
+  `STARTING` — the UI computes it from the normal fields; providers do
+  nothing extra.
+- Panel open/closed (for the decided comfy cadence 1 s / 5 s) = the
+  window's visibility — close hides it (`close-request` → hide), so
+  `window.get_visible()` is the signal.
+- Mock truth table: `perch/provider_mock.py` (VRAM numbers stand in for the
+  two live sources; `crash` state exercises both-blind → stale; the
+  dev-only `comfy-starting` state exercises the pending window).
+
+## T04 / T06 — executors
+
+- Intents arrive at `PerchApp._on_intent(intent, enabled)`. The UI already
+  filters wrong-state clicks: they arrive with `enabled=False` and are
+  only logged. Executors must receive **only enabled=True** intents.
+- **Power-toggle pairs**: the single button emits `SwapStart()` only when
+  swap is unreachable and `SwapStop()` only when reachable (comfy:
+  `ComfyStart()` when stopped, `ComfyStop()` when running) — the UI
+  guarantees the pairing; executors just implement both intents.
+- The **logs links** in both footers emit `OpenSwapUi()` /
+  `OpenComfyUi()` — T04 opens `http://127.0.0.1:8080/ui` for the former,
+  T06 opens `http://127.0.0.1:8188` for the latter (xdg-open or
+  equivalent; capabilities → Link out).
+- **The comfy logs disclosure is the home for the captured start log**
+  (user-confirmed split): when T06 spawns ComfyUI with a captured log,
+  a failed panel-initiated start should surface there (e.g. a row that
+  opens the captured file). "More" stays job info only.
+- Pending windows ("starting…") are provider/hub-side knowledge: set
+  `state.Pending.STARTING` on the section snapshot and clear it when the
+  service answers; the UI renders it and never invents it.
+- Intent logging format: `intent: Preload('embedding')` (see
+  `intents.py::_Intent.__str__`).
+
 ## T07 / T08 — integration pass, packaging
 
 - **No quit surface exists in the design**: closing the panel hides to
@@ -31,40 +88,13 @@ and place them under the task(s) they affect.
   configure request on the client — that is how `app.py` places the panel
   top-right. On Wayland the compositor positions (guarded in code); a
   Wayland session check should cover placement during the T07 pass.
-
-## T03 / T05 — providers
-
-- `provider.Provider` is **push-based**: `start(on_snapshot)` /
-  `stop()`; the callback must fire on the GTK main thread — background
-  threads marshal via `GLib.idle_add` (plan → Practices, threading).
-- `ComfySnapshot` has a `version` field (added with the comfy logs
-  disclosure): T05 fills it from `/system_stats` → `comfyui_version`
-  (None when stopped). The comfy logs-link emits the existing
-  `OpenComfyUi()` — no new intent.
-- `CardReading.read_at` is `time.monotonic()` seconds — the freshest-of-two
-  pick compares readings by it. The hub (not the UI) merges.
-- Swap rendering rules the UI applies (from the design, in
-  `ui/panel.py` / `ui/section_swap.py`): `reachable=False` → red banner,
-  power toggle shows Start, every other swap control dimmed; `paused` →
-  amber banner + Resume button (paused=True implies reachable);
-  `last_error` renders as the amber crash line **only when no model is
-  loaded** (empty is never all-good).
-- `ComfySnapshot.last_error` exists for the live-but-broken case (HTTP
-  error from a running server ≠ stopped). ComfyUI refused connection →
-  `running=False`, plain stopped state — not an error.
-- Mock truth table: `perch/provider_mock.py` (VRAM numbers stand in for the
-  two live sources; `crash` state exercises both-blind → stale).
-
-## T04 / T06 — executors
-
-- Intents arrive at `PerchApp._on_intent(intent, enabled)`. The UI already
-  filters wrong-state clicks: they arrive with `enabled=False` and are
-  only logged. Executors must receive **only enabled=True** intents.
-- Pending windows ("starting…") are provider/hub-side knowledge: set
-  `state.Pending.STARTING` on the section snapshot and clear it when the
-  service answers; the UI renders it and never invents it.
-- Intent logging format: `intent: Preload('embedding')` (see
-  `intents.py::_Intent.__str__`).
+- The panel has **four independent disclosures** now (Models, swap logs,
+  More, comfy logs) — the render-matrix pass should eyeball each with
+  live data, and the window height tracks all of them (shrink-to-content
+  follows the reveal animations).
+- "Closing the panel changes nothing about what is running" (Stage-4
+  acceptance) now means hide-to-tray: the app and both provider
+  connections stay up with the window hidden.
 
 ## All tasks — environment
 
