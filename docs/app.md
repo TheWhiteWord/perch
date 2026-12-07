@@ -107,7 +107,7 @@ providers (mock now, live adapters later)        ui/ (pure presentation)
 | `ui/card_room.py` | VRAM ring gauge + usage bar (grey; yellow for active work or >85%; stale dim) |
 | `ui/lights.py` | Indicator light + busy pulse, queue-depth dots |
 | `ui/banners.py` | unreachable / paused / crash banners (with logs link) |
-| `ui/section_swap.py` | Swap section: light, power toggle, pause/resume, unload-all, open UI, Models expander |
+| `ui/section_swap.py` | Swap section: light, power toggle, pause/resume, unload-all, open UI, Models expander (chips), logs disclosure (version + logs link) |
 | `ui/section_comfy.py` | ComfyUI section: light, queue dots, power toggle, restart, cancel, free, open UI, More expander |
 | `ui/chips.py` | Model chip grid, per-kind symbolic icons |
 | `ui/buttons.py` | Shared flat icon-button helper (sizing, dim-not-disable) |

@@ -49,16 +49,25 @@ class SwapSection(Gtk.Box):
         self._open_ui.connect("clicked", lambda *_: self._fire("open_ui", intents.OpenSwapUi()))
         row.append(self._open_ui)
 
+        self._logs_toggle = icon_button("utilities-terminal-symbolic", "Logs")
+        self._logs_toggle.connect("clicked", lambda *_: self._toggle_logs())
+        row.append(self._logs_toggle)
+
         self._expand = icon_button("pan-down-symbolic", "Models")
-        self._expand.connect("clicked", lambda *_: self._toggle())
+        self._expand.connect("clicked", lambda *_: self._toggle_models())
         row.append(self._expand)
         self.append(row)
 
-        self._revealer = Gtk.Revealer()
-        self._revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
-        detail = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        # two independent disclosures: the model chips, and the
+        # version/logs footer — the user decides each
         self._chips = chips.ModelChips(on_intent)
-        detail.append(self._chips)
+        self._models_revealer = Gtk.Revealer()
+        self._models_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
+        self._models_revealer.set_child(self._chips)
+        self.append(self._models_revealer)
+
+        self._logs_revealer = Gtk.Revealer()
+        self._logs_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
         footer = Gtk.Box(spacing=8)
         self._version = Gtk.Label(label="llama-swap")
         self._version.add_css_class("detail")
@@ -70,9 +79,8 @@ class SwapSection(Gtk.Box):
         self._logs.set_tooltip_text("Open swap UI")
         self._logs.connect("clicked", lambda *_: self._fire("logs", intents.OpenSwapUi()))
         footer.append(self._logs)
-        detail.append(footer)
-        self._revealer.set_child(detail)
-        self.append(self._revealer)
+        self._logs_revealer.set_child(footer)
+        self.append(self._logs_revealer)
 
     def update(self, snap: state.SwapSnapshot) -> None:
         down = not snap.reachable
@@ -126,7 +134,12 @@ class SwapSection(Gtk.Box):
     def _fire(self, name: str, intent) -> None:
         self._on_intent(intent, self._enabled.get(name, False))
 
-    def _toggle(self) -> None:
-        reveal = not self._revealer.get_reveal_child()
-        self._revealer.set_reveal_child(reveal)
+    def _toggle_models(self) -> None:
+        reveal = not self._models_revealer.get_reveal_child()
+        self._models_revealer.set_reveal_child(reveal)
         set_icon(self._expand, "pan-up-symbolic" if reveal else "pan-down-symbolic")
+
+    def _toggle_logs(self) -> None:
+        reveal = not self._logs_revealer.get_reveal_child()
+        self._logs_revealer.set_reveal_child(reveal)
+        set_icon(self._logs_toggle, "pan-up-symbolic" if reveal else "pan-down-symbolic")

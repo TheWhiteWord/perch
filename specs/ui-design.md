@@ -24,7 +24,9 @@ handoff that was cut short), so implementers do not have to parse its JS.
    - **llama-swap:** indicator light; a power toggle — a single button
      slightly larger than the rest, showing Start when the daemon is down
      and Stop when it is running; then pause/resume, unload-all, open swap
-     UI; collapsed "Models" expander.
+     UI; a "logs" disclosure (version + logs link) and a collapsed
+     "Models" expander (chips only) — each opens on its own, the user
+     decides which to show.
    - **ComfyUI:** indicator light + queue dots; the same power-toggle
      pattern (Start when stopped, Stop when running); then restart, cancel
      current job — shown only while a job runs — free VRAM, open ComfyUI;
@@ -32,7 +34,9 @@ handoff that was cut short), so implementers do not have to parse its JS.
 3. **Detail layers (expand = a decision).**
    - Models: per-model icon chips — loaded = green fill, starting = amber
      pulsing, idle = neutral, all dimmed when swap is down; click a chip =
-     preload or unload intent. Footer: swap version + logs link.
+     preload or unload intent.
+   - Logs (its own disclosure, independent of Models): swap version +
+     logs link.
    - ComfyUI "More": the last-job line, honestly labeled ("last job used X").
 
 ## Visual language
