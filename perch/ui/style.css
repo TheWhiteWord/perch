@@ -1,0 +1,133 @@
+/* perch panel — the few visual bits libadwaita does not give for free.
+   Colors come from libadwaita tokens; dark/light follows the system. */
+
+.panel {
+  padding: 12px;
+}
+
+/* indicator lights */
+.light {
+  min-width: 10px;
+  min-height: 10px;
+  border-radius: 6px;
+}
+.light.idle {
+  border: 1.5px solid alpha(@window_fg_color, 0.45);
+}
+.light.on {
+  background-color: @success_color;
+}
+.light.warn {
+  background-color: @warning_color;
+}
+.light.err {
+  background-color: @error_color;
+}
+.light.busy {
+  background-color: @success_color;
+  animation: perch-pulse 1.3s ease-in-out infinite;
+}
+.light.starting {
+  background-color: @warning_color;
+  animation: perch-pulse 1.3s ease-in-out infinite;
+}
+@keyframes perch-pulse {
+  50% { opacity: 0.3; }
+}
+
+/* queue depth dots */
+.qdot {
+  min-width: 7px;
+  min-height: 7px;
+  border-radius: 4px;
+  background-color: @success_color;
+}
+
+/* action buttons */
+.ib {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 7px;
+}
+.ib.power {
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 9px;
+}
+
+/* wrong-state controls dim, never hide */
+.dimmed {
+  opacity: 0.35;
+}
+
+/* sections */
+.sec {
+  background-color: alpha(@window_fg_color, 0.05);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+/* banners */
+.banner {
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: x-small;
+}
+.banner.err {
+  background-color: alpha(@error_color, 0.12);
+  color: @error_color;
+}
+.banner.warn {
+  background-color: alpha(@warning_color, 0.12);
+  color: @warning_color;
+}
+.banner .link {
+  color: inherit;
+  font-size: x-small;
+  padding: 0 2px;
+}
+
+/* model chips */
+.chip {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 10px;
+}
+.chip.loaded {
+  background-color: alpha(@success_color, 0.14);
+  color: @success_color;
+}
+.chip.starting {
+  background-color: alpha(@warning_color, 0.08);
+  color: @warning_color;
+  animation: perch-pulse 1.3s ease-in-out infinite;
+}
+
+/* card usage bar */
+.vbar trough {
+  min-height: 6px;
+  background-color: alpha(@window_fg_color, 0.1);
+}
+.vbar trough highlight {
+  background-color: alpha(@window_fg_color, 0.55);
+}
+.vbar.hi trough highlight {
+  background-color: @warning_color;
+}
+
+/* ring center reading */
+.card-value {
+  font-size: 19px;
+  font-weight: 500;
+}
+
+/* small text (card label, footer, last-job line) */
+.detail {
+  font-size: x-small;
+  color: alpha(@window_fg_color, 0.55);
+}
+.stale-label {
+  color: @warning_color;
+}

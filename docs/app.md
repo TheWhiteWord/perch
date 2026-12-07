@@ -1,0 +1,115 @@
+# perch — the app
+
+A compact top-bar panel for local AI inference: what is running on the GPU
+right now, what it is using, and the buttons to change it. It observes and
+acts through the upstream services' own APIs (llama-swap `:8080`,
+ComfyUI `:8188`); it owns no state and no lifecycle.
+
+Design: `specs/ui-design.md` (decided, with `specs/perch_approach_b_final_candidate.html`
+as the visual source). Engineering rules: `specs/directives.md`.
+
+## Run
+
+From the repo root, system Python only (no venv — PyGObject lives in
+dist-packages):
+
+```
+env -u LD_LIBRARY_PATH /usr/bin/python3 -m perch
+```
+
+`env -u LD_LIBRARY_PATH` matters only in agent-sandboxed shells, which bundle
+a `libstdc++` that breaks typelib loading; the user's session is unaffected.
+
+The panel opens as a compact window. Until the tray lands, closing the
+window quits the app.
+
+The mock provider cycles the six render-matrix states every 4 s
+(`normal → preloading → down → paused → crash → render`). Forcing one:
+
+```
+PERCH_MOCK_STATE=down env -u LD_LIBRARY_PATH /usr/bin/python3 -m perch
+```
+
+Valid values: `normal`, `preloading`, `down`, `paused`, `crash`, `render`,
+and `comfy-starting` (a dev-only seventh cell exercising the
+pending-action window: "ComfyUI starting…", only ever shown for a start
+the panel itself initiated).
+
+Intents are logged to stdout (`intent: Preload('embedding')`), with
+`(disabled in this state)` appended for wrong-state clicks — disabled
+controls dim (~35%) and never hide.
+
+## Architecture
+
+Three layers, one seam:
+
+```
+providers (mock now, live adapters later)        ui/ (pure presentation)
+        │                                                  ▲
+        │  state.Snapshot (pushed, main thread)            │ state.Snapshot (read-only)
+        ▼                                                  │ intents (emitted, typed)
+     app.py — the only place both halves meet ─────────────┘
+```
+
+- `perch/state.py` — the view structs: `Snapshot` = `CardReading` +
+  `SwapSnapshot` + `ComfySnapshot`. Immutable, stateless: every frame is a
+  fresh push; nothing is remembered between frames.
+- `perch/intents.py` — the 14 typed user intents (the frozen contract).
+  The UI emits; it never executes.
+- `perch/provider.py` — the snapshot-source interface (the seam).
+  `perch/provider_mock.py` — the mock; live providers (`providers/`)
+  replace it without touching UI code.
+- `perch/ui/` — GTK/libadwaita views, imports only the three contract
+  modules; no I/O, no URLs, no subprocesses.
+- `perch/app.py` — `Adw.Application`: wires provider → panel, receives
+  intents. Executors (later stages) plug in here, never in `ui/`.
+
+### Module map
+
+| Module | Concern |
+|---|---|
+| `state.py` | Snapshot/intent types — the data contract |
+| `intents.py` | The 14 typed user intents |
+| `provider.py` | Snapshot-source interface |
+| `provider_mock.py` | Six-state cycling mock, `PERCH_MOCK_STATE` override |
+| `app.py` | Application lifecycle, provider→UI wiring, intent logging |
+| `ui/panel.py` | Popover composition: header, banners, both sections |
+| `ui/card_room.py` | VRAM ring gauge + usage bar (amber past 85%, stale dim) |
+| `ui/lights.py` | Indicator light + busy pulse, queue-depth dots |
+| `ui/banners.py` | unreachable / paused / crash banners (with logs link) |
+| `ui/section_swap.py` | Swap section: light, power toggle, pause/resume, unload-all, open UI, Models expander |
+| `ui/section_comfy.py` | ComfyUI section: light, queue dots, power toggle, restart, cancel, free, open UI, More expander |
+| `ui/chips.py` | Model chip grid, per-kind symbolic icons |
+| `ui/buttons.py` | Shared flat icon-button helper (sizing, dim-not-disable) |
+| `icons/` | Hand-drawn symbolic SVGs with no Adwaita equivalent (cpu chip, chat bubble, embed hierarchy), added to the icon-theme search path at startup |
+| `ui/style.css` | The few visual bits libadwaita does not provide (lights, pulse, banners, chips, dimming) |
+
+## The contract — what each field feeds
+
+Backend providers parse into exactly these fields and discard everything
+else at the boundary (source rows: `research/capabilities.md`).
+
+**`CardReading`** — device-wide VRAM (no per-model numbers exist):
+`used_gib`/`total_gib` → ring gauge + usage bar; `read_at` (monotonic) →
+freshest-of-two pick between swap `/api/performance` and ComfyUI
+`vram_free`; `stale` → dimmed ring + "card reading stale" label.
+
+**`SwapSnapshot`**: `reachable` → red unreachable banner, power toggle
+Start/Stop, section dimming; `paused` → amber "inference stopped" banner
++ Resume button (SSE `pauseChanged` only); `models[].state` → chip
+loaded/starting/idle, `models[].kind` → chip icon; `version` → footer;
+`last_error` → amber crash line + logs link (shown only when nothing is
+loaded — empty is never "all good"); `pending` → "starting…" for a
+panel-initiated daemon start.
+
+**`ComfySnapshot`**: `running` → light + power toggle; `job_id` →
+cancel button (visible only while a job runs) + busy pulse; `queue_depth`
+→ dots; `last_job` → "last job used X" line (honesty label — never "is
+loaded"); `last_error` → live-but-broken state; `pending` → "starting…".
+
+**Intents** (exact names, frozen): `SwapStart()` `SwapStop()`
+`Preload(id)` `Unload(id)` `PauseAll()` `Resume()` `UnloadAll()`
+`OpenSwapUi()` `ComfyStart()` `ComfyStop()` `ComfyRestart()`
+`OpenComfyUi()` `CancelJob(id)` `Free()`
+
+Two pure-UI toggles (Models / More expansion) emit nothing.

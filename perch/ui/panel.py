@@ -1,0 +1,53 @@
+"""Popover composition: card-room header, state banners, then the two
+independent sections (swap down never blanks ComfyUI and vice versa)."""
+
+from __future__ import annotations
+
+from gi.repository import Gtk
+
+from perch import intents, state
+from perch.ui.banners import banner
+from perch.ui.card_room import CardRoom
+from perch.ui.section_comfy import ComfySection
+from perch.ui.section_swap import SwapSection
+
+
+class Panel(Gtk.Box):
+    def __init__(self, on_intent):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.add_css_class("panel")
+        self._on_intent = on_intent
+        self._card = CardRoom()
+        self.append(self._card)
+        self._banners = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.append(self._banners)
+        self._swap = SwapSection(on_intent)
+        self.append(self._swap)
+        self._comfy = ComfySection(on_intent)
+        self.append(self._comfy)
+
+    def update(self, snap: state.Snapshot) -> None:
+        self._card.update(snap.card)
+
+        child = self._banners.get_first_child()
+        while child is not None:
+            nxt = child.get_next_sibling()
+            self._banners.remove(child)
+            child = nxt
+        for b in self._swap_banners(snap.swap):
+            self._banners.append(b)
+
+        self._swap.update(snap.swap)
+        self._comfy.update(snap.comfy)
+
+    def _swap_banners(self, snap: state.SwapSnapshot):
+        if not snap.reachable:
+            yield banner("err", "network-offline-symbolic", "swap unreachable")
+        elif snap.paused:
+            yield banner("warn", "media-playback-pause-symbolic", "inference stopped")
+        elif snap.last_error and not any(
+            m.state is state.ModelLoadState.LOADED for m in snap.models
+        ):
+            # empty is never rendered as all-good — the why lives in the logs
+            yield banner("warn", "dialog-warning-symbolic", snap.last_error,
+                         on_logs=lambda: self._on_intent(intents.OpenSwapUi(), True))

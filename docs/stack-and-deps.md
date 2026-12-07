@@ -9,14 +9,15 @@ Transcript notes are inline; the render vehicle is `tests/desktop/test-tray-icon
 | Layer | Choice | Cost on this box |
 |---|---|---|
 | Language/runtime | **System Python 3.12.3** (`/usr/bin/python3`) | none — installed |
-| UI toolkit | **GTK 4.14 + libadwaita 1.5** via PyGObject 3.48.2 | none — installed (typelibs verified importable) |
+| UI toolkit | **GTK 4.14 + libadwaita 1.5** via PyGObject 3.48.2, with `python3-gi-cairo` (PyGObject's cairo bridge — custom drawing like the ring gauge needs it; without it, draw-func callbacks fail on cairo.Context marshaling) | one apt package — installed |
 | Tray icon | **StatusNotifierItem (SNI) over session DBus**, hand-rolled with `Gio` (~100 lines, no SNI library exists for this stack) | none — `Gio` ships with PyGObject |
 | GNOME tray host | **`gnome-shell-extension-appindicator` 58** (apt) | one apt package — **already installed and enabled** during this task |
 | COSMIC tray host | built into `cosmic-applet-status-area` | none — source-verified, *render pending* |
 | Distribution | `.desktop` launcher + XDG autostart entry | none — spec-standard, `~/.config/autostart` |
 
-Total new software for perch's stack: **zero packages remaining** (the one apt
-install is done). Alternative stacks were rejected with reasons in *Exclusions*.
+Total new software for perch's stack: **zero packages remaining** — both apt
+installs are done (the tray host extension, `python3-gi-cairo`). Alternative
+stacks were rejected with reasons in *Exclusions*.
 
 Polish: libadwaita is the native GNOME/COSMIC look (rounded widgets, dark style,
 animations) — this is the "some level of polish" requirement at zero install cost.

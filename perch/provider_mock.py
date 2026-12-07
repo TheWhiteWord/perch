@@ -1,0 +1,179 @@
+"""Mock provider — cycles the six render-matrix states automatically.
+
+`PERCH_MOCK_STATE` forces one state (dev-only affordance): one of
+`normal, preloading, down, paused, crash, render`, or `comfy-starting`
+(a seventh cell, reachable only here, exercising the pending-action
+window the live executors will produce).
+
+States mirror the approved mockup (`specs/perch_approach_b_final_candidate.html`)
+with the real 7-model inventory. VRAM numbers stand in for what the two
+live sources would report: fresh readings while a source is up, a stale
+one when both are blind (the `crash` state).
+"""
+
+from __future__ import annotations
+
+import os
+import time
+
+from gi.repository import GLib
+
+from perch import state
+from perch.provider import Provider, SnapshotCallback
+
+# The configured inventory (`docs/inference-plane.md` → The seven models).
+_INVENTORY = (
+    ("embedding", state.ModelKind.EMBEDDING),
+    ("qwen-27B-Q2", state.ModelKind.CHAT),
+    ("qwen-27B-IQ4", state.ModelKind.CHAT),
+    ("glm46v-vision", state.ModelKind.VISION),
+    ("pocket_tts", state.ModelKind.TTS),
+    ("qwen3_asr", state.ModelKind.ASR),
+    ("qwen3_tts", state.ModelKind.TTS),
+)
+
+_CYCLE = ("normal", "preloading", "down", "paused", "crash", "render")
+_PERIOD_S = 4
+
+
+def _models(loaded=(), starting=()):
+    states = {}
+    for m in loaded:
+        states[m] = state.ModelLoadState.LOADED
+    for m in starting:
+        states[m] = state.ModelLoadState.STARTING
+    return tuple(
+        state.ModelInfo(id=i, kind=k, state=states.get(i, state.ModelLoadState.IDLE))
+        for i, k in _INVENTORY
+    )
+
+
+def _comfy(running=True, job=None, depth=0, last="sdxl-base"):
+    return state.ComfySnapshot(
+        running=running,
+        job_id=job,
+        queue_depth=depth,
+        last_job=last if running else None,
+        last_error=None,
+        pending=None,
+    )
+
+
+def _state(name: str) -> state.Snapshot:
+    now = time.monotonic()
+    comfy_run = _comfy()
+    if name == "normal":
+        snap = state.Snapshot(
+            card=state.CardReading(11.2, 16.0, now, False),
+            swap=state.SwapSnapshot(
+                reachable=True, paused=False,
+                models=_models(loaded=("qwen-27B-IQ4", "embedding", "pocket_tts")),
+                version="v279", last_error=None, pending=None,
+            ),
+            comfy=comfy_run,
+        )
+    elif name == "preloading":
+        snap = state.Snapshot(
+            card=state.CardReading(11.2, 16.0, now, False),
+            swap=state.SwapSnapshot(
+                reachable=True, paused=False,
+                models=_models(loaded=("qwen-27B-IQ4", "embedding"),
+                               starting=("glm46v-vision",)),
+                version="v279", last_error=None, pending=None,
+            ),
+            comfy=comfy_run,
+        )
+    elif name == "down":
+        # Card reading still fresh: ComfyUI's is the always-fresh source.
+        snap = state.Snapshot(
+            card=state.CardReading(9.8, 16.0, now, False),
+            swap=state.SwapSnapshot(
+                reachable=False, paused=False, models=_models(),
+                version=None, last_error=None, pending=None,
+            ),
+            comfy=comfy_run,
+        )
+    elif name == "paused":
+        snap = state.Snapshot(
+            card=state.CardReading(3.1, 16.0, now, False),
+            swap=state.SwapSnapshot(
+                reachable=True, paused=True, models=_models(),
+                version="v279", last_error=None, pending=None,
+            ),
+            comfy=comfy_run,
+        )
+    elif name == "crash":
+        # ComfyUI also stopped → both card sources blind → stale reading.
+        snap = state.Snapshot(
+            card=state.CardReading(0.9, 16.0, now, True),
+            swap=state.SwapSnapshot(
+                reachable=True, paused=False, models=_models(),
+                version="v279", last_error="glm46v-vision failed to start",
+                pending=None,
+            ),
+            comfy=_comfy(running=False, last=None),
+        )
+    elif name == "render":
+        snap = state.Snapshot(
+            card=state.CardReading(14.8, 16.0, now, False),
+            swap=state.SwapSnapshot(
+                reachable=True, paused=False,
+                models=_models(loaded=("qwen-27B-IQ4", "embedding")),
+                version="v279", last_error=None, pending=None,
+            ),
+            comfy=_comfy(job="job-7c1e", depth=2),
+        )
+    elif name == "comfy-starting":
+        snap = state.Snapshot(
+            card=state.CardReading(9.8, 16.0, now, False),
+            swap=state.SwapSnapshot(
+                reachable=True, paused=False,
+                models=_models(loaded=("qwen-27B-IQ4", "embedding")),
+                version="v279", last_error=None, pending=None,
+            ),
+            comfy=state.ComfySnapshot(
+                running=False, job_id=None, queue_depth=0, last_job=None,
+                last_error=None, pending=state.Pending.STARTING,
+            ),
+        )
+    else:
+        raise ValueError(f"unknown mock state: {name!r}")
+    return snap
+
+
+class MockProvider(Provider):
+    """Cycles the six states on a main-loop timer; env override pins one."""
+
+    def __init__(self):
+        forced = os.environ.get("PERCH_MOCK_STATE")
+        if forced is not None and forced not in _CYCLE + ("comfy-starting",):
+            raise ValueError(
+                f"PERCH_MOCK_STATE: unknown state {forced!r} "
+                f"(valid: {', '.join(_CYCLE)}, comfy-starting)"
+            )
+        self._forced = forced
+        self._index = 0
+        self._on_snapshot: SnapshotCallback | None = None
+        self._timer = 0
+
+    def start(self, on_snapshot: SnapshotCallback) -> None:
+        self._on_snapshot = on_snapshot
+        on_snapshot(self._current())
+        if self._forced is None:
+            self._timer = GLib.timeout_add_seconds(_PERIOD_S, self._tick)
+
+    def stop(self) -> None:
+        if self._timer:
+            GLib.source_remove(self._timer)
+            self._timer = 0
+        self._on_snapshot = None
+
+    def _current(self) -> state.Snapshot:
+        name = self._forced or _CYCLE[self._index]
+        return _state(name)
+
+    def _tick(self) -> bool:
+        self._index = (self._index + 1) % len(_CYCLE)
+        if self._on_snapshot is not None:
+            self._on_snapshot(self._current())
+        return GLib.SOURCE_CONTINUE
