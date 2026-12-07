@@ -107,7 +107,7 @@ swap's `/v1/audio/speech` for `pocket_tts` — not by copying the old wrapper.
 - [x] Note which plugin tools no longer work (final brief + notes file)
 - [x] Update `PHASES/PH-0/phase-0-notes.md` under Task 5
 - [x] Final Brief appended below
-- [ ] Committed
+- [x] Committed (05cb86b)
 
 ## Revert
 
