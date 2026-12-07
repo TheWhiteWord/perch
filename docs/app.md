@@ -36,8 +36,13 @@ Install — session-level, manual on the machine; the entries live in
   full-color icon (`specs/icon-spec.md`), which replaces it by swapping
   the file and the `Icon=` key.
 
-Both entries run `/usr/bin/python3 -m perch` with `Path=` at the repo
-root (perch is not packaged; the module runs from the checkout).
+Both entries run `/bin/sh -c "cd /mnt/AI/Projects/perch && exec
+/usr/bin/python3 -m perch"` — the Exec is working-directory-independent
+because the session's autostart launcher does not honor the desktop
+spec's `Path=` key (the app-grid launcher does; the grid launch worked
+while the first autostart attempt died instantly with
+`No module named perch`). perch is not packaged; the module runs from
+the checkout.
 Whatever launches it — shell, grid, or session — perch is observer-only
 at startup: it opens its sockets, renders what it finds, and every
 lifecycle action stays button-initiated.

@@ -2,8 +2,7 @@
 Type=Application
 Name=perch
 Comment=perch session observer — it never starts any server
-Exec=/usr/bin/python3 -m perch
-Path=/mnt/AI/Projects/perch
+Exec=/bin/sh -c "cd /mnt/AI/Projects/perch && exec /usr/bin/python3 -m perch"
 Icon=perch-cpu-symbolic
 Terminal=false
 StartupWMClass=org.perch.Panel
