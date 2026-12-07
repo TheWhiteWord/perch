@@ -74,7 +74,7 @@ Valid values: `normal`, `preloading`, `down`, `paused`, `crash`, `render`,
 and `comfy-starting` (a dev-only seventh cell exercising the
 pending-action window: "ComfyUI starting…", only ever shown for a start
 the panel itself initiated) and `comfy-start-failed` (a dev-only
-eighth cell exercising the failed-start logs-disclosure link).
+eighth cell exercising the failed-start notice's link).
 
 Intents are logged to stdout (`intent: Preload('embedding')`), with
 `(disabled in this state)` appended for wrong-state clicks — disabled
@@ -131,8 +131,8 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 | `ui/card_room.py` | VRAM ring gauge + usage bar (grey; yellow for active work or >85%; stale dim) |
 | `ui/lights.py` | Indicator light + busy pulse, queue-depth dots |
 | `ui/banners.py` | unreachable / paused / crash banners (with logs link) |
-| `ui/section_swap.py` | Swap section: light, power toggle, pause/resume, unload-all, open UI, Models expander (chips), logs disclosure (version + logs link) |
-| `ui/section_comfy.py` | ComfyUI section: light, queue dots, power toggle, restart, cancel, free, open UI, More expander, logs disclosure (version + logs link) |
+| `ui/section_swap.py` | Swap section: light, power toggle, pause/resume, unload-all, open UI, Models expander (chips + version line) |
+| `ui/section_comfy.py` | ComfyUI section: light, queue dots, power toggle, restart, cancel, free, open UI, More expander (last-job + version), in-section notices (live-but-broken, failed start) |
 | `ui/chips.py` | Model chip grid, per-kind symbolic icons |
 | `ui/buttons.py` | Shared flat icon-button helper (sizing, dim-not-disable) |
 | `icons/` | Hand-drawn symbolic SVGs with no Adwaita equivalent (cpu chip, chat bubble, embed hierarchy), added to the icon-theme search path at startup |
@@ -153,7 +153,8 @@ ring + "card reading stale" label.
 **`SwapSnapshot`**: `reachable` → red unreachable banner, power toggle
 Start/Stop, section dimming; `paused` → amber "inference stopped" banner
 + Resume button (SSE `pauseChanged` only); `models[].state` → chip
-loaded/starting/idle, `models[].kind` → chip icon; `version` → footer;
+loaded/starting/idle, `models[].kind` → chip icon; `version` → the dim
+line in the Models expander;
 `last_error` → amber crash line + logs link (shown only when nothing is
 loaded — empty is never "all good"); `pending` → "starting…" for a
 panel-initiated daemon start.
@@ -204,13 +205,13 @@ last-job line survives a stop and drops on its own when a restarted
 server's job list comes back empty.
 
 **`ComfySnapshot`**: `running` → light + power toggle; `version` →
-logs-footer text; `job_id` → cancel button (visible only while a job
+the dim line in the More expander; `job_id` → cancel button (visible only while a job
 runs) + busy pulse; `queue_depth` → dots; `last_job` → "last job used X"
 line (honesty label — never "is loaded"); `last_error` → live-but-broken
-state (in-section amber line; also carries the typed stop feedback while
-it is settled); `start_log` → the "start log" link in the logs
-disclosure, visible only while a panel-initiated start's captured log is
-the active diagnostic; `pending` → "starting…".
+notice (in-section amber line; also carries the typed stop feedback while
+it is settled); `start_log` → the in-section amber failed-start notice
+with its "start log" link (visible only while a panel-initiated start's
+captured log is the active diagnostic); `pending` → "starting…".
 
 **Intents** (exact names, frozen): `SwapStart()` `SwapStop()`
 `Preload(id)` `Unload(id)` `PauseAll()` `Resume()` `UnloadAll()`
@@ -242,7 +243,7 @@ link, same worker-thread dispatch:
 
 | Intent | Mechanism |
 |---|---|
-| `ComfyStart()` | detached spawn (`start_new_session`) of `~/.local/bin/comfyui`, output appended to `~/.local/state/perch/comfyui.log`; a pending "starting…" window covers the silence until `GET /system_stats` answers (≤30 s, ~9–12 s typical). A 200 at click time skips the spawn — ComfyUI came back on its own. A timeout links the captured log from the logs disclosure (`start_log`) — the only why-did-it-fail surface |
+| `ComfyStart()` | detached spawn (`start_new_session`) of `~/.local/bin/comfyui`, output appended to `~/.local/state/perch/comfyui.log`; a pending "starting…" window covers the silence until `GET /system_stats` answers (≤30 s, ~9–12 s typical). A 200 at click time skips the spawn — ComfyUI came back on its own. A timeout shows the in-section failed-start notice whose "start log" link opens the captured log — the only why-did-it-fail surface |
 | `ComfyStop()` | the comfy-mcp venv comfy-cli (`comfy stop --port 8188`, identity-proofed by the CLI itself); the typed envelope's refusal (`port_not_listening`, `unverified_process`) becomes the section's exact feedback |
 | `ComfyRestart()` | stop, then start; a port held by a non-ComfyUI process (`unverified_process`) skips the start — spawning into a held port would only produce a second failed server |
 | `OpenComfyUi()` | `xdg-open http://127.0.0.1:8188` |

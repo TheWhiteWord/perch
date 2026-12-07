@@ -120,7 +120,8 @@ and place them under the task(s) they affect.
   five comfy intents + `OpenComfyLog()` execute through the standard
   dispatch. New contract pieces (user-decided this task):
   `ComfySnapshot.start_log` + `OpenComfyLog()` intent + the "start log"
-  link in the comfy logs disclosure; the stop-envelope feedback flows
+  link (an in-section amber failed-start notice since the design change
+  below); the stop-envelope feedback flows
   through a hub *note* slot into `last_error` (ComfyUI has no error
   endpoint to poll), binds to the post-action running state and clears
   on the next flip; the note outranks the poll-derived error.
@@ -144,7 +145,8 @@ and place them under the task(s) they affect.
 - **Start log**: `~/.local/state/perch/comfyui.log`, appended per start
   (~163 lines each) — the failed-start bind error lands mid-file (the
   tail is the latest attempt). The mock's dev-only
-  `PERCH_MOCK_STATE=comfy-start-failed` exercises the disclosure link.
+  `PERCH_MOCK_STATE=comfy-start-failed` exercises the failed-start
+  notice and its link.
 - Probe: `tests/inference/test-t06-executor-live.py` (full matrix,
   ~3 min, restores the machine to found state).
 - **From the T05 pass (live, 2026-12-07)**, still current:
@@ -172,6 +174,8 @@ and place them under the task(s) they affect.
   (user-confirmed split): when T06 spawns ComfyUI with a captured log,
   a failed panel-initiated start should surface there (e.g. a row that
   opens the captured file). "More" stays job info only.
+  *(Superseded 2026-12-07, user decision — the logs disclosures are
+  gone entirely; see the design-change entry in the T07 block.)*
 - Pending windows ("starting…") are provider/hub-side knowledge: set
   `state.Pending.STARTING` on the section snapshot and clear it when the
   service answers; the UI renders it and never invents it.
@@ -216,6 +220,14 @@ and place them under the task(s) they affect.
 
 ## T07 / T08 — integration pass, packaging
 
+- **Design change (user decision, 2026-12-07)**: the logs disclosures
+  are removed from both sections — their only always-present unique
+  content was the version, and their "logs" link duplicated the
+  open-UI buttons. The version is now a dim line inside each section's
+  expander (Models / More); the comfy failed-start surface is an
+  in-section amber notice with a "start log" link (same pattern as the
+  live-but-broken line); the swap crash banner keeps its own logs
+  link. `specs/ui-design.md` and `docs/app.md` match.
 - **From the T05/T06 passes for the failure-mode matrix**: the comfy
   live-but-broken amber line has never been eyeballed with live data
   (fake `:8188` holder renders it); the stop-note surface
@@ -242,10 +254,10 @@ and place them under the task(s) they affect.
   configure request on the client — that is how `app.py` places the panel
   top-right. On Wayland the compositor positions (guarded in code); a
   Wayland session check should cover placement during the T07 pass.
-- The panel has **four independent disclosures** now (Models, swap logs,
-  More, comfy logs) — the render-matrix pass should eyeball each with
-  live data, and the window height tracks all of them (shrink-to-content
-  follows the reveal animations).
+- The panel has **two independent disclosures** (Models, More — the logs
+  disclosures were removed, see the design-change entry above) — the
+  render-matrix pass should eyeball each with live data, and the window
+  height tracks them (shrink-to-content follows the reveal animations).
 - "Closing the panel changes nothing about what is running" (Stage-4
   acceptance) now means hide-to-tray: the app and both provider
   connections stay up with the window hidden.

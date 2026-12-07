@@ -24,24 +24,28 @@ handoff that was cut short), so implementers do not have to parse its JS.
    - **llama-swap:** indicator light; a power toggle — a single button
      slightly larger than the rest, showing Start when the daemon is down
      and Stop when it is running; then pause/resume, unload-all, open swap
-     UI; a "logs" disclosure (version + logs link) and a collapsed
-     "Models" expander (chips only) — each opens on its own, the user
-     decides which to show.
+     UI; and a collapsed "Models" expander (chips + the version line).
    - **ComfyUI:** indicator light + queue dots; the same power-toggle
      pattern (Start when stopped, Stop when running); then restart, cancel
      current job — shown only while a job runs — free VRAM, open ComfyUI;
-     a "logs" disclosure (version + logs link, like swap's) and a collapsed
-     "More" expander — each opens on its own.
+     and a collapsed "More" expander (the last-job line + the version
+     line). The section carries an in-section amber notice for the two
+     states that need explaining: a live-but-broken server (HTTP answer
+     from something that is not a healthy ComfyUI) and a failed
+     panel-initiated start (the notice's link opens the captured start
+     log — the only why-did-it-fail surface).
 3. **Detail layers (expand = a decision).**
    - Models: per-model icon chips — loaded = green fill, starting = amber
      pulsing, idle = neutral, all dimmed when swap is down; click a chip =
-     preload or unload intent.
-   - Logs (its own disclosure, independent of Models): swap version +
-     logs link.
-   - ComfyUI logs (its own disclosure, independent of More): ComfyUI
-     version + logs link — ComfyUI's own UI is the log surface perch
-     links to (no crash surface exists; `research/capabilities.md`).
-   - ComfyUI "More": the last-job line, honestly labeled ("last job used X").
+     preload or unload intent. The swap version renders as a dim line under
+     the chips.
+   - ComfyUI "More": the last-job line, honestly labeled ("last job used X"),
+     plus the ComfyUI version as a dim line.
+   - Version lives in the detail layer, one click away: it is reference
+     info, not state. The open-UI buttons are the single link to each
+     server's own log surface — a separate "logs" link would duplicate
+     them. The crash line's logs link (swap) is the exception: it appears
+     only with a crash, as that state's diagnostic path.
 
 ## Visual language
 
@@ -101,8 +105,8 @@ the design — no surface asks for it.
 | Cancel button (while a job runs) | current job id from `/api/jobs` → `POST /api/jobs/{id}/cancel` |
 | Free-VRAM button | `POST /free {"unload_models": true, "free_memory": true}` |
 | ComfyUI start/stop/restart feedback | locally-initiated pending action, then port/state; stop envelope is typed (`port_not_listening`, `unverified_process`) |
-| Swap version footer | `/api/version` |
-| ComfyUI version footer | `/system_stats` `comfyui_version` |
+| Swap version line (Models expander) | `/api/version` |
+| ComfyUI version line (More expander) | `/system_stats` `comfyui_version` |
 
 ## Notes for the GTK port
 

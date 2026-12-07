@@ -1,6 +1,6 @@
 """The llama-swap section: light, power toggle (Start when the daemon is
 down, Stop when it is running), pause/resume, unload-all, open swap UI,
-and the collapsed "Models" expander (chips + version/logs footer)."""
+and the collapsed "Models" expander (chips + version line)."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ class SwapSection(Gtk.Box):
         self.add_css_class("sec")
         self._on_intent = on_intent
         self._enabled = {"power": True, "pause": False, "unload_all": False,
-                         "open_ui": False, "logs": False}
+                         "open_ui": False}
         self._paused = False
 
         row = Gtk.Box(spacing=8)
@@ -49,38 +49,24 @@ class SwapSection(Gtk.Box):
         self._open_ui.connect("clicked", lambda *_: self._fire("open_ui", intents.OpenSwapUi()))
         row.append(self._open_ui)
 
-        self._logs_toggle = icon_button("utilities-terminal-symbolic", "Logs")
-        self._logs_toggle.connect("clicked", lambda *_: self._toggle_logs())
-        row.append(self._logs_toggle)
-
         self._expand = icon_button("pan-down-symbolic", "Models")
         self._expand.connect("clicked", lambda *_: self._toggle_models())
         row.append(self._expand)
         self.append(row)
 
-        # two independent disclosures: the model chips, and the
-        # version/logs footer — the user decides each
+        # the Models expander: chips plus the version line — the
+        # version is detail info, it lives in the detail layer
         self._chips = chips.ModelChips(on_intent)
-        self._models_revealer = Gtk.Revealer()
-        self._models_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
-        self._models_revealer.set_child(self._chips)
-        self.append(self._models_revealer)
-
-        self._logs_revealer = Gtk.Revealer()
-        self._logs_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
-        footer = Gtk.Box(spacing=8)
         self._version = Gtk.Label(label="llama-swap")
         self._version.add_css_class("detail")
-        footer.append(self._version)
-        footer.append(Gtk.Box(hexpand=True))
-        self._logs = Gtk.Button.new_with_label("logs")
-        self._logs.add_css_class("flat")
-        self._logs.set_has_frame(False)
-        self._logs.set_tooltip_text("Open swap UI")
-        self._logs.connect("clicked", lambda *_: self._fire("logs", intents.OpenSwapUi()))
-        footer.append(self._logs)
-        self._logs_revealer.set_child(footer)
-        self.append(self._logs_revealer)
+        self._version.set_halign(Gtk.Align.START)
+        expander = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        expander.append(self._chips)
+        expander.append(self._version)
+        self._models_revealer = Gtk.Revealer()
+        self._models_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
+        self._models_revealer.set_child(expander)
+        self.append(self._models_revealer)
 
     def update(self, snap: state.SwapSnapshot) -> None:
         down = not snap.reachable
@@ -117,8 +103,6 @@ class SwapSection(Gtk.Box):
         set_dimmed(self._unload_all, down)
         self._enabled["open_ui"] = not down
         set_dimmed(self._open_ui, down)
-        self._enabled["logs"] = not down
-        set_dimmed(self._logs, down)
 
         self._chips.update(snap.models, enabled=not down)
         self._version.set_text(f"llama-swap {snap.version}" if snap.version else "llama-swap")
@@ -138,9 +122,3 @@ class SwapSection(Gtk.Box):
         reveal = not self._models_revealer.get_reveal_child()
         self._models_revealer.set_reveal_child(reveal)
         set_icon(self._expand, "pan-up-symbolic" if reveal else "pan-down-symbolic")
-
-    def _toggle_logs(self) -> None:
-        # the terminal icon stays put — the reveal itself shows the state
-        self._logs_revealer.set_reveal_child(
-            not self._logs_revealer.get_reveal_child()
-        )

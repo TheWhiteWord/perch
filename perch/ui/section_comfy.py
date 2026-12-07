@@ -1,9 +1,10 @@
 """The ComfyUI section: light + queue dots, the same power-toggle pattern
 (Start when stopped, Stop when running), restart, cancel (shown only
 while a job runs), free VRAM, open ComfyUI, the collapsed "More"
-expander with the honest last-job line, and the logs disclosure — home
-of the captured-start-log link that appears after a failed
-panel-initiated start."""
+expander (last-job line + version), and an in-section amber notice
+for the two states that need explaining: a live-but-broken server and
+a failed panel-initiated start (the notice links to the captured
+log)."""
 
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ class ComfySection(Gtk.Box):
         self.add_css_class("sec")
         self._on_intent = on_intent
         self._enabled = {"power": True, "restart": False, "cancel": False,
-                         "free": False, "open_ui": False}
+                         "free": False, "open_ui": False, "start_log": False}
 
         row = Gtk.Box(spacing=6)  # tighter than swap: two more buttons can show here
         section_icon = Gtk.Image.new_from_icon_name(_SECTION_ICON)
@@ -58,57 +59,31 @@ class ComfySection(Gtk.Box):
         self._open_ui.connect("clicked", lambda *_: self._fire("open_ui", intents.OpenComfyUi()))
         row.append(self._open_ui)
 
-        self._logs_toggle = icon_button("utilities-terminal-symbolic", "Logs")
-        self._logs_toggle.connect("clicked", lambda *_: self._toggle_logs())
-        row.append(self._logs_toggle)
-
         self._expand = icon_button("pan-down-symbolic", "More")
         self._expand.connect("clicked", lambda *_: self._toggle())
         row.append(self._expand)
         self.append(row)
 
-        # live-but-broken: an HTTP answer from a running server that is
-        # not a healthy ComfyUI — section-scoped, never a global banner
-        # (one section's failure never blanks the other)
-        self._error = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        self.append(self._error)
+        # section notices — never a global banner (one section's failure
+        # never blanks the other): a live-but-broken server, or a failed
+        # panel-initiated start whose captured log holds the why
+        self._notice = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.append(self._notice)
 
-        # the version/logs footer opens on its own, like swap's —
-        # ComfyUI's own UI is the log surface perch links to. A failed
-        # panel-initiated start surfaces here too: the only link to
-        # the captured log that holds the why
-        self._logs_revealer = Gtk.Revealer()
-        self._logs_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
-        footer = Gtk.Box(spacing=8)
-        self._version = Gtk.Label(label="ComfyUI")
-        self._version.add_css_class("detail")
-        footer.append(self._version)
-        footer.append(Gtk.Box(hexpand=True))
-        self._start_log_link = Gtk.Button.new_with_label("start log")
-        self._start_log_link.add_css_class("flat")
-        self._start_log_link.add_css_class("link")
-        self._start_log_link.set_has_frame(False)
-        self._start_log_link.set_tooltip_text("Open the captured start log")
-        self._start_log_link.set_visible(False)
-        self._start_log_link.connect(
-            "clicked", lambda *_: self._fire("start_log", intents.OpenComfyLog())
-        )
-        footer.append(self._start_log_link)
-        self._logs_link = Gtk.Button.new_with_label("logs")
-        self._logs_link.add_css_class("flat")
-        self._logs_link.set_has_frame(False)
-        self._logs_link.set_tooltip_text("Open ComfyUI")
-        self._logs_link.connect("clicked", lambda *_: self._fire("open_ui", intents.OpenComfyUi()))
-        footer.append(self._logs_link)
-        self._logs_revealer.set_child(footer)
-        self.append(self._logs_revealer)
-
+        # the "More" expander: the honest last-job line plus the version
+        # — detail info lives in the detail layer
         self._revealer = Gtk.Revealer()
         self._revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
+        more = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self._last_job = Gtk.Label(label="")
         self._last_job.add_css_class("detail")
         self._last_job.set_halign(Gtk.Align.START)
-        self._revealer.set_child(self._last_job)
+        more.append(self._last_job)
+        self._version = Gtk.Label(label="ComfyUI")
+        self._version.add_css_class("detail")
+        self._version.set_halign(Gtk.Align.START)
+        more.append(self._version)
+        self._revealer.set_child(more)
         self.append(self._revealer)
         self._job_id = None
 
@@ -128,12 +103,25 @@ class ComfySection(Gtk.Box):
         else:
             update_light(self._light, "on")
 
-        for child in self._children(self._error):
-            self._error.remove(child)
+        for child in self._children(self._notice):
+            self._notice.remove(child)
         if broken:
-            self._error.append(banner(
+            self._notice.append(banner(
                 "warn", "dialog-warning-symbolic", snap.last_error
             ))
+        elif snap.start_log is not None:
+            # a panel-initiated start that timed out — the captured log
+            # is the only why-did-it-fail surface; cleared by the
+            # provider when the server is up
+            self._notice.append(banner(
+                "warn", "utilities-terminal-symbolic", "start failed",
+                on_logs=lambda: self._fire("start_log", intents.OpenComfyLog()),
+                link_label="start log",
+                link_tooltip="Open the captured start log",
+            ))
+            self._enabled["start_log"] = True
+        else:
+            self._enabled["start_log"] = False
 
         # queue dots while a job runs; "starting…" only for a start the
         # panel itself initiated
@@ -161,15 +149,6 @@ class ComfySection(Gtk.Box):
         self._enabled["open_ui"] = not stopped
         set_dimmed(self._open_ui, stopped)
 
-        self._enabled["open_ui"] = not stopped
-        set_dimmed(self._open_ui, stopped)
-        set_dimmed(self._logs_link, stopped)
-        # the failed-start log link: visible only while a panel-initiated
-        # start's captured log is the active diagnostic (cleared when
-        # the server is up — the provider owns that transition)
-        self._start_log_link.set_visible(snap.start_log is not None)
-        self._enabled["start_log"] = snap.start_log is not None
-
         if snap.last_job:
             self._last_job.set_text(f"last job used {snap.last_job}")
             self._last_job.set_visible(True)
@@ -195,9 +174,3 @@ class ComfySection(Gtk.Box):
         reveal = not self._revealer.get_reveal_child()
         self._revealer.set_reveal_child(reveal)
         set_icon(self._expand, "pan-up-symbolic" if reveal else "pan-down-symbolic")
-
-    def _toggle_logs(self) -> None:
-        # the terminal icon stays put — the reveal itself shows the state
-        self._logs_revealer.set_reveal_child(
-            not self._logs_revealer.get_reveal_child()
-        )
