@@ -125,6 +125,38 @@ class ComfyProvider:
         self._last_job_id: str | None = None  # whose detail was fetched
         self._last_error: str | None = None
         self._card: state.CardReading | None = None
+        # panel-own knowledge (executor-set, snapshot-borne):
+        self._pending: state.Pending | None = None
+        self._note: str | None = None  # typed stop feedback
+        self._note_bound = False  # bound to a running value yet?
+        self._note_running = False
+        self._start_log: str | None = None
+
+    def set_pending(self, pending: state.Pending | None) -> None:
+        """Mark a locally-initiated start ("starting…"). Panel-own
+        knowledge: the executor sets it, the server answering clears it."""
+        with self._lock:
+            self._pending = pending
+        self._emit()
+
+    def set_note(self, note: str | None) -> None:
+        """Typed stop feedback (port_not_listening, unverified_process).
+        ComfyUI has no error surface to poll, so the executor reports
+        the envelope; the note clears when the running state next
+        flips — it describes that transition and outlives it until the
+        next one."""
+        with self._lock:
+            self._note = note
+            self._note_bound = False
+        self._emit()
+
+    def set_start_log(self, path: str | None) -> None:
+        """The captured log of a panel-initiated start that timed out
+        — the only why-did-it-fail surface. A new attempt clears it;
+        so does the server coming up."""
+        with self._lock:
+            self._start_log = path
+        self._emit()
 
     def start(self, on_update: Callable[[ComfyReading], None]) -> None:
         self._on_update = on_update
@@ -153,6 +185,7 @@ class ComfyProvider:
                 # the unit tests are what keeps this branch cold
                 with self._lock:
                     self._mark_stopped()
+                    self._settle_panel_state()
                 self._emit()
             with self._lock:
                 interval = _POLL_OPEN_S if self._panel_visible else _POLL_CLOSED_S
@@ -168,11 +201,13 @@ class ComfyProvider:
             with self._lock:
                 self._running = True
                 self._last_error = f"HTTP {e.code} from /system_stats"
+                self._settle_panel_state()
             self._emit()
             return
         except (urllib.error.URLError, OSError, json.JSONDecodeError, TimeoutError):
             with self._lock:
                 self._mark_stopped()
+                self._settle_panel_state()
             self._emit()
             return
 
@@ -194,6 +229,7 @@ class ComfyProvider:
                 self._last_job, self._last_job_id = None, None
             elif checkpoint is not None:
                 self._last_job, self._last_job_id = checkpoint, last_id
+            self._settle_panel_state()
         self._emit()
 
     def _checkpoint_for(self, job_id: str | None) -> str | None:
@@ -218,6 +254,20 @@ class ComfyProvider:
         self._last_error = None
         self._card = None
 
+    def _settle_panel_state(self) -> None:
+        """Panel-own feedback settles against the observed state, under
+        the lock. The stop note binds to the running value it was born
+        into and clears on the next flip; a failed start's log clears
+        when the server is up."""
+        if self._note is not None:
+            if not self._note_bound:
+                self._note_bound = True
+                self._note_running = self._running
+            elif self._running != self._note_running:
+                self._note, self._note_bound = None, False
+        if self._running and self._start_log is not None:
+            self._start_log = None
+
     def _emit(self) -> None:
         with self._lock:
             snap = state.ComfySnapshot(
@@ -226,8 +276,10 @@ class ComfyProvider:
                 job_id=self._job_id,
                 queue_depth=self._queue_depth,
                 last_job=self._last_job,
-                last_error=self._last_error,
-                pending=None,  # a panel-initiated start (executor hook)
+                # the typed stop feedback outranks the poll's own error
+                last_error=self._note or self._last_error,
+                start_log=self._start_log,
+                pending=self._pending,
             )
             card = self._card
         cb = self._on_update

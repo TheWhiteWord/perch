@@ -1,0 +1,1 @@
+{"schema": "envelope/1", "type": "envelope", "ok": true, "command": "stop", "version": "1.16.0", "where": null, "data": {"stopped": true, "pid": 19462, "port": 8188, "untracked": true}, "error": null, "changed": true}

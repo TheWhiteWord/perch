@@ -39,6 +39,20 @@ class ProviderHub(Provider):
         """Executor hook: mark a panel-initiated swap action ("starting…")."""
         self._swap.set_pending(pending)
 
+    def set_comfy_pending(self, pending: state.Pending | None) -> None:
+        """Executor hook: mark a panel-initiated comfy start."""
+        self._comfy.set_pending(pending)
+
+    def set_comfy_note(self, note: str | None) -> None:
+        """Executor hook: typed stop feedback (the comfy-cli envelope —
+        ComfyUI has no error surface to poll)."""
+        self._comfy.set_note(note)
+
+    def set_comfy_start_log(self, path: str | None) -> None:
+        """Executor hook: the captured log of a failed panel-initiated
+        start — the logs disclosure links to it."""
+        self._comfy.set_start_log(path)
+
     def set_panel_visible(self, visible: bool) -> None:
         """The decided comfy cadence: 1 s polls while the panel is
         open, 5 s while the app is tray-only."""

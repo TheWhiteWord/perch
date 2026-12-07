@@ -1,0 +1,1 @@
+{"schema": "envelope/1", "type": "envelope", "ok": false, "command": "stop", "version": "1.16.0", "where": null, "data": null, "error": {"code": "port_not_listening", "message": "Nothing is listening on port 8188.", "hint": "check the port, or run `comfy stop` without --port to stop a CLI-tracked server"}, "changed": false}

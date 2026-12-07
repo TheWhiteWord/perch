@@ -76,6 +76,7 @@ class ComfySnapshot:
     queue_depth: int  # pending queue — the depth dots
     last_job: str | None  # checkpoint of the last job — "last job used X"
     last_error: str | None  # live-but-broken: HTTP errors from a running server
+    start_log: str | None  # captured log of a failed panel-initiated start
     pending: Pending | None
 
 

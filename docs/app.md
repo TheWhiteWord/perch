@@ -73,13 +73,13 @@ PERCH_MOCK_STATE=down env -u LD_LIBRARY_PATH /usr/bin/python3 -m perch
 Valid values: `normal`, `preloading`, `down`, `paused`, `crash`, `render`,
 and `comfy-starting` (a dev-only seventh cell exercising the
 pending-action window: "ComfyUI starting…", only ever shown for a start
-the panel itself initiated).
+the panel itself initiated) and `comfy-start-failed` (a dev-only
+eighth cell exercising the failed-start logs-disclosure link).
 
 Intents are logged to stdout (`intent: Preload('embedding')`), with
 `(disabled in this state)` appended for wrong-state clicks — disabled
-controls dim (~35%) and never hide. Swap intents execute live (see
-Executors); comfy intents are logged only until the comfy backend
-lands.
+controls dim (~35%) and never hide. Both sections' intents execute
+live (see Executors).
 
 ## Architecture
 
@@ -96,7 +96,7 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 - `perch/state.py` — the view structs: `Snapshot` = `CardReading` +
   `SwapSnapshot` + `ComfySnapshot`. Immutable, stateless: every frame is a
   fresh push; nothing is remembered between frames.
-- `perch/intents.py` — the 14 typed user intents (the frozen contract).
+- `perch/intents.py` — the 15 typed user intents (the frozen contract).
   The UI emits; it never executes.
 - `perch/provider.py` — the snapshot-source interface (the seam).
   `perch/provider_hub.py` — the live composition: both sections live,
@@ -117,7 +117,7 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 | Module | Concern |
 |---|---|
 | `state.py` | Snapshot/intent types — the data contract |
-| `intents.py` | The 14 typed user intents |
+| `intents.py` | The 15 typed user intents |
 | `provider.py` | Snapshot-source interface |
 | `provider_hub.py` | Live composition: both sections live, freshest-of-two card pick, comfy poll cadence |
 | `providers/swap.py` | Live llama-swap adapter: SSE primary, REST backfill, performance poll |
@@ -125,6 +125,7 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 | `provider_mock.py` | Six-state cycling mock, `PERCH_MOCK_STATE` override |
 | `app.py` | Application lifecycle, provider→UI wiring, intent dispatch to executors |
 | `executors/swap.py` | Swap intents → swap API calls + daemon lifecycle |
+| `executors/comfy.py` | ComfyUI intents → spawn / comfy-cli stop / cancel / free |
 | `tray.py` | SNI tray item: ring icon, registration, Activate handling |
 | `ui/panel.py` | Popover composition: header, banners, both sections |
 | `ui/card_room.py` | VRAM ring gauge + usage bar (grey; yellow for active work or >85%; stale dim) |
@@ -206,21 +207,24 @@ server's job list comes back empty.
 logs-footer text; `job_id` → cancel button (visible only while a job
 runs) + busy pulse; `queue_depth` → dots; `last_job` → "last job used X"
 line (honesty label — never "is loaded"); `last_error` → live-but-broken
-state (in-section amber line); `pending` → "starting…".
+state (in-section amber line; also carries the typed stop feedback while
+it is settled); `start_log` → the "start log" link in the logs
+disclosure, visible only while a panel-initiated start's captured log is
+the active diagnostic; `pending` → "starting…".
 
 **Intents** (exact names, frozen): `SwapStart()` `SwapStop()`
 `Preload(id)` `Unload(id)` `PauseAll()` `Resume()` `UnloadAll()`
 `OpenSwapUi()` `ComfyStart()` `ComfyStop()` `ComfyRestart()`
-`OpenComfyUi()` `CancelJob(id)` `Free()`
+`OpenComfyUi()` `OpenComfyLog()` `CancelJob(id)` `Free()`
 
 Two pure-UI toggles (Models / More expansion) emit nothing.
 
 ## Executors
 
-`perch/executors/swap.py` — one function per swap intent, called by
-`app.py` on a worker thread (HTTP and subprocess work never touches
-the main loop). Only enabled intents reach them: the UI filters
-wrong-state clicks before dispatch.
+`perch/executors/` — one function per intent, called by `app.py` on a
+worker thread (HTTP and subprocess work never touches the main loop).
+Only enabled intents reach them: the UI filters wrong-state clicks
+before dispatch.
 
 | Intent | Mechanism |
 |---|---|
@@ -233,9 +237,25 @@ wrong-state clicks before dispatch.
 | `Resume()` | `POST /api/models/resume` |
 | `OpenSwapUi()` | `xdg-open http://127.0.0.1:8080/ui` |
 
-Results need no executor-side reporting: the next snapshot reflects
-them (SSE pushes model and pause changes), and a failed request lands
-in the activity log, which the provider polls into `last_error` within
-seconds. The pending start window is the one piece of panel-own state,
-and it lives provider-side, flowing through the snapshots like
-everything else.
+`perch/executors/comfy.py` — the five ComfyUI intents plus the log
+link, same worker-thread dispatch:
+
+| Intent | Mechanism |
+|---|---|
+| `ComfyStart()` | detached spawn (`start_new_session`) of `~/.local/bin/comfyui`, output appended to `~/.local/state/perch/comfyui.log`; a pending "starting…" window covers the silence until `GET /system_stats` answers (≤30 s, ~9–12 s typical). A 200 at click time skips the spawn — ComfyUI came back on its own. A timeout links the captured log from the logs disclosure (`start_log`) — the only why-did-it-fail surface |
+| `ComfyStop()` | the comfy-mcp venv comfy-cli (`comfy stop --port 8188`, identity-proofed by the CLI itself); the typed envelope's refusal (`port_not_listening`, `unverified_process`) becomes the section's exact feedback |
+| `ComfyRestart()` | stop, then start; a port held by a non-ComfyUI process (`unverified_process`) skips the start — spawning into a held port would only produce a second failed server |
+| `OpenComfyUi()` | `xdg-open http://127.0.0.1:8188` |
+| `OpenComfyLog()` | `xdg-open` the captured start log |
+| `CancelJob(id)` | `POST /api/jobs/{id}/cancel` — `200 {"cancelled": true}`, the job's terminal status becomes `cancelled` (live-verified) |
+| `Free()` | `POST /free {"unload_models": true, "free_memory": true}` — release is async (~1 s measured); the button promises "requested", the provider's next readings show the drop |
+
+Swap results need no executor-side reporting: the next snapshot
+reflects them (SSE pushes model and pause changes), and a failed
+request lands in the activity log, which the provider polls into
+`last_error` within seconds. ComfyUI has no such surface, so its
+executor reports its own typed feedback: the stop envelope's refusal
+flows through the hub into `last_error` and clears when the running
+state next flips. The pending start window, the stop note and the
+failed-start log are the panel-own pieces, and they live provider-side,
+flowing through the snapshots like everything else.

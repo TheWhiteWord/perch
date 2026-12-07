@@ -121,6 +121,7 @@ class SnapshotAssemblyTests(unittest.TestCase):
                 queue_depth=parse_queue_depth(_fixture("comfy-queue-idle.json")),
                 last_job=parse_job_checkpoint(_fixture("comfy-job-detail.json")),
                 last_error=None,
+                start_log=None,
                 pending=None,
             ),
             card=state.CardReading(used, total, 0.0, stale=False),
@@ -139,7 +140,7 @@ class SnapshotAssemblyTests(unittest.TestCase):
             comfy=state.ComfySnapshot(
                 running=False, version=None, job_id=None, queue_depth=0,
                 last_job="SDXL/JuggernautXL.safetensors",  # survives a stop
-                last_error=None, pending=None,
+                last_error=None, start_log=None, pending=None,
             ),
             card=None,
         )

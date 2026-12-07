@@ -116,7 +116,38 @@ and place them under the task(s) they affect.
 
 ## T04 / T06 — executors
 
-- **From the T05 pass (live, 2026-12-07)**, for T06:
+- **T06 done (live, 2026-12-07, user click-through confirmed).** All
+  five comfy intents + `OpenComfyLog()` execute through the standard
+  dispatch. New contract pieces (user-decided this task):
+  `ComfySnapshot.start_log` + `OpenComfyLog()` intent + the "start log"
+  link in the comfy logs disclosure; the stop-envelope feedback flows
+  through a hub *note* slot into `last_error` (ComfyUI has no error
+  endpoint to poll), binds to the post-action running state and clears
+  on the next flip; the note outranks the poll-derived error.
+- **Zombie-child pitfall (critical for anything perch spawns)**: a
+  Popen'd `start_new_session` child that dies stays a zombie under
+  perch until reaped — comfy-cli's stop verification then reports
+  `stop_failed` for a stop that worked (live: port closed, GPU
+  released, envelope a lie). Fix in place for comfy: a daemon
+  `Popen.wait()` reaper thread in `executors/comfy.py`. **T04's
+  `SwapStart` has the same unreaped pattern** — functionally harmless
+  (nothing verifies swap's pid death) but it leaks one zombie per swap
+  lifecycle; T07 should apply the same two-line reaper or accept it.
+- **Cancel (live, was source-only)**: `POST /api/jobs/{id}/cancel` →
+  `200 {"cancelled": true}`; the job's terminal status is `cancelled`
+  (a third status value — `in_progress`/`completed` were the only ones
+  seen before); the requested checkpoint stays resident. Recorded in
+  `docs/comfyui-api.md` → Cancel + free.
+- **Free (live)**: `POST /free` → 200, empty body; release measured
+  7.10 → 0.75 GiB in ~1 s with SDXL resident. The oom-guard open item's
+  latency question is closed; the coordination question is not.
+- **Start log**: `~/.local/state/perch/comfyui.log`, appended per start
+  (~163 lines each) — the failed-start bind error lands mid-file (the
+  tail is the latest attempt). The mock's dev-only
+  `PERCH_MOCK_STATE=comfy-start-failed` exercises the disclosure link.
+- Probe: `tests/inference/test-t06-executor-live.py` (full matrix,
+  ~3 min, restores the machine to found state).
+- **From the T05 pass (live, 2026-12-07)**, still current:
   - `comfy stop --port 8188` works from a **stripped env** —
     `VIRTUAL_ENV=/home/davide/.local/share/comfy-mcp` +
     `PATH=/usr/bin:/bin:/usr/local/bin` only, nothing else needed.
@@ -185,6 +216,13 @@ and place them under the task(s) they affect.
 
 ## T07 / T08 — integration pass, packaging
 
+- **From the T05/T06 passes for the failure-mode matrix**: the comfy
+  live-but-broken amber line has never been eyeballed with live data
+  (fake `:8188` holder renders it); the stop-note surface
+  (`port_not_listening`/`unverified_process`) renders in the same
+  line; the dev-only mock cell `comfy-start-failed` exercises the
+  "start log" link without breaking anything; and the swap
+  zombie-reaper decision (T06 block above) can be folded in here.
 - **Commissioned icon set**: `specs/icon-spec.md` inventories every icon
   with new `perch-*-symbolic` keys. When the UI specialist delivers,
   plug-in = files into `perch/icons/` + one commit rewiring the lookup

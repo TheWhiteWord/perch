@@ -46,10 +46,10 @@ panel's start button will spawn it, stopped with `comfy stop --port 8188`. GPU w
    on the observer socket. **Polling is sufficient; the WS adds only a free "queue changed"
    nudge.**
 6. **Scope deviations (recorded, deliberate):** the brief's OOM-guard pre/post and
-   manual-`/free` rows were **not re-tested** — the brief marks `POST /free` and OOM
-   coordination out of scope; the pre-guard questions were already answered live in the
-   llama-swap survey (`docs/llama-swap-api.md`); the `/free` async-release latency remains
-   unverified (`docs/open/inference/oom-guard.md`). The desktop
+   manual-`/free` rows were **not re-tested** in the 2026-12-06 survey — the brief marks
+   `POST /free` and OOM coordination out of scope; the pre-guard questions were already
+   answered live in the llama-swap survey (`docs/llama-swap-api.md`). The
+   `/free` release latency is measured since 2026-12-07 (§ Cancel + free). The desktop
    window (`run_comfyui_desktop.sh --remote`) was verified earlier (view-only) and was not
    re-opened.
 
@@ -104,10 +104,32 @@ identity proof (scratch `python3 -m http.server 8188`):
   scratch server left ALIVE
 ```
 
+**Zombie-child caveat (live, 2026-12-07):** a ComfyUI spawned by a *living* parent that
+never reaps (`subprocess.Popen` + `start_new_session`) stays a zombie after the SIGTERM,
+and the CLI's pid-death check then reports `{code:"stop_failed", message:"Failed to stop
+pid N on port 8188."}` **for a stop that worked** (port closed, GPU released). A parent
+that spawns ComfyUI must reap the exit — perch's start executor runs a daemon
+`Popen.wait()` thread for exactly this; the envelope is accurate again (re-verified).
+
 **Panel verdict:** the CLI emits a machine-parseable envelope on stdout **and** a human line on
 stderr — the panel can consume either. "Already stopped" and "not ComfyUI on the port" are
 distinct, typed errors; the button never needs to guess. Restart = stop + start, verified as a
 sequence (second start ready in 8.7 s).
+
+### Cancel + free (control endpoints, live 2026-12-07)
+
+```
+POST /api/jobs/{id}/cancel   → 200 {"cancelled": true}
+  mid-render on a 20-step 1024×1024 job: terminal status in /api/jobs
+  becomes "cancelled" (a third status value — the display survey had
+  seen in_progress/completed only); the requested checkpoint stays
+  resident (cancel stops the job, it does not unload anything)
+
+POST /free {"unload_models": true, "free_memory": true}   → 200, empty body
+  with SDXL resident after a render: used 7.10 → 0.75 GiB within ~1 s —
+  the async release is fast on this box; a panel may promise only
+  "requested" and let its next readings show the drop
+```
 
 ---
 
@@ -249,16 +271,18 @@ Polling is free; no subscription is needed on cost grounds.
 
 ## Exclusions and rejections
 
-- **`POST /free`, allocation contracts, OOM coordination** — out of scope for this survey; `/free`
-  release latency remains unverified, deferred to the OOM-coordination task.
+- **`POST /free`, allocation contracts, OOM coordination** — the OOM-guard brief
+  stays out of scope; the release latency itself is now measured (§ Cancel + free).
+  `docs/open/inference/oom-guard.md` keeps the coordination question.
 - **Perch as MCP client / supervisor / keep-alive** — rejected in phase 0 (Task 4); nothing
   here changes it: the three buttons map to one spawn and one CLI command.
 - **Residency tracking, "what's loaded" caching, per-model VRAM computation in perch** —
   rejected: shadow state (zero-owned-truth directive).
 - **`/object_info`, `/history`, `/settings`, `/features`, `/embeddings`, `/models*`** —
   excluded from the panel: node schemas, UI config, disk inventory; not state.
-- **`POST /api/jobs/{id}/cancel`** — source-verified only, live behavior not
-  surveyed; in perch's contract by decision (`specs/ui-design.md` → Intents).
+- **`POST /api/jobs/{id}/cancel`** — live-verified (§ Cancel + free): `200
+  {"cancelled": true}`, terminal status `cancelled`; in perch's contract by
+  decision (`specs/ui-design.md` → Intents).
 - **No tests added** — research task; transcripts here are the durable record, raw captures
   in `/tmp` were deleted after write-up.
 

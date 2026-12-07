@@ -1,8 +1,8 @@
 """App wiring — the only place providers and UI meet. The live hub
 feeds the panel (both sections live: swap, ComfyUI); the full mock
 remains available for UI work: `PERCH_PROVIDER=mock`. Intents execute
-here at the boundary, never in `ui/`: swap intents are live
-(`executors/swap.py`), comfy executors land with the comfy backend."""
+here at the boundary, never in `ui/`: both executor halves are live
+(`executors/swap.py`, `executors/comfy.py`)."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from pathlib import Path
 from gi.repository import Adw, GdkX11, GLib, Gtk
 
 from perch import intents
+from perch.executors import comfy as comfy_exec
 from perch.executors import swap as swap_exec
 from perch.provider import Provider
 from perch.provider_hub import ProviderHub
@@ -169,8 +170,8 @@ class PerchApp(Adw.Application):
             threading.Thread(target=action, daemon=True).start()
 
     def _executor_for(self, intent):
-        """Swap intents execute live; comfy executors wire in the same
-        way. Only enabled intents reach here (the UI filters the rest)."""
+        """Both sections' intents execute live. Only enabled intents
+        reach here (the UI filters the rest)."""
         if isinstance(intent, intents.SwapStart):
             return lambda: swap_exec.start_daemon(self._set_swap_pending)
         if isinstance(intent, intents.SwapStop):
@@ -187,11 +188,51 @@ class PerchApp(Adw.Application):
             return swap_exec.resume
         if isinstance(intent, intents.OpenSwapUi):
             return swap_exec.open_swap_ui
-        return None  # comfy intents: executors land with the comfy backend
+        if isinstance(intent, intents.ComfyStart):
+            return lambda: comfy_exec.start(
+                self._set_comfy_pending, self._set_comfy_start_log
+            )
+        if isinstance(intent, intents.ComfyStop):
+            return self._comfy_stop
+        if isinstance(intent, intents.ComfyRestart):
+            return self._comfy_restart
+        if isinstance(intent, intents.OpenComfyUi):
+            return comfy_exec.open_comfy_ui
+        if isinstance(intent, intents.OpenComfyLog):
+            return comfy_exec.open_comfy_log
+        if isinstance(intent, intents.CancelJob):
+            return lambda: comfy_exec.cancel_job(intent.id)
+        if isinstance(intent, intents.Free):
+            return comfy_exec.free
+        return None
+
+    def _comfy_stop(self) -> None:
+        result = comfy_exec.stop()
+        if result is not None:
+            self._set_comfy_note(result[1])
+
+    def _comfy_restart(self) -> None:
+        result = comfy_exec.restart(
+            self._set_comfy_pending, self._set_comfy_start_log
+        )
+        if result is not None:
+            self._set_comfy_note(result[1])
 
     def _set_swap_pending(self, pending) -> None:
         if isinstance(self._provider, ProviderHub):
             self._provider.set_swap_pending(pending)
+
+    def _set_comfy_pending(self, pending) -> None:
+        if isinstance(self._provider, ProviderHub):
+            self._provider.set_comfy_pending(pending)
+
+    def _set_comfy_note(self, note: str | None) -> None:
+        if isinstance(self._provider, ProviderHub):
+            self._provider.set_comfy_note(note)
+
+    def _set_comfy_start_log(self, path: str | None) -> None:
+        if isinstance(self._provider, ProviderHub):
+            self._provider.set_comfy_start_log(path)
 
 
 def main() -> None:

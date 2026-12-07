@@ -53,6 +53,58 @@ window flowing through snapshots.
 - Free after a render drops the card usage within a few cadence ticks.
 - Every action reproducible from a terminal alone.
 
+## Final Brief
+
+All steps and acceptance points verified live (2026-12-07), first
+headless through the exact functions `app.py` wires
+(`tests/inference/test-t06-executor-live.py`), then user-visible in
+the panel: full click-through confirmed (Start → "starting…" → live;
+open-UI → browser tab; Stop → stopped).
+
+**Delivered:** `perch/executors/comfy.py` (start/stop/restart/cancel/
+free/open-UI/open-log, plus the typed-envelope parser), the hub hooks
+(`set_comfy_pending`, `set_comfy_note`, `set_comfy_start_log`), app
+dispatch for all six comfy intents, and the user-decided contract
+growth: `ComfySnapshot.start_log` + `OpenComfyLog()` + the "start log"
+link in the comfy logs disclosure (the confirmed T04 split — a failed
+panel-initiated start now surfaces there and opens the captured file).
+Envelope parser tests (4 recorded envelopes).
+
+**Verified live:**
+
+- Start: pending window at click, cleared on the first
+  `/system_stats` 200 (~9–12 s); "starting…" only ever shown for a
+  panel-initiated start (only the executor sets it).
+- Stop: quiet port → exact `port_not_listening` feedback rendered in
+  the section; a scratch non-ComfyUI holder on `:8188` →
+  `unverified_process` refusal, holder left alive.
+- Restart: stop + start round-trip; a `unverified_process` refusal
+  skips the start (spawning into a held port would only fail).
+- Cancel mid-render (20-step 1024×1024): `200 {"cancelled": true}`,
+  terminal status `cancelled` — live behavior recorded in
+  `docs/comfyui-api.md` → Cancel + free (was source-only).
+- Free after a render: release 7.10 → 0.75 GiB in ~1 s (latency
+  measured; the oom-guard open item's latency question closed).
+- Failed start into a held port: 30 s timeout → the captured log
+  (`~/.local/state/perch/comfyui.log`) linked from the logs
+  disclosure; the bind error is in the file; cleared by the next
+  successful start.
+- Every action reproducible from a terminal alone (the probe uses
+  exactly the curl/CLI equivalents).
+
+**Critical finding, fixed (recorded in `docs/comfyui-api.md` and
+`task/notes.md`):** a ComfyUI spawned by a living parent that never
+reaps stays a zombie after the stop, and comfy-cli's pid-death check
+then reports `stop_failed` for a stop that worked. The start executor
+runs a daemon `Popen.wait()` reaper — re-verified clean. T04's
+`SwapStart` carries the same unreaped pattern (harmless there,
+nothing verifies swap's pid death, but one zombie accumulates per
+swap lifecycle); T07 can apply the same two-line fix or accept it.
+
+**Environment:** left as found — ComfyUI stopped (user's final Stop
+click), GPU 479 MiB, probe outputs cleaned; the panel keeps running
+with the full executor wiring.
+
 ## Revert
 
 Unwire executors (back to logging); delete `executors/comfy.py`.

@@ -56,6 +56,7 @@ def _comfy(running=True, job=None, depth=0, last="sdxl-base"):
         queue_depth=depth,
         last_job=last if running else None,
         last_error=None,
+        start_log=None,
         pending=None,
     )
 
@@ -134,8 +135,25 @@ def _state(name: str) -> state.Snapshot:
             ),
             comfy=state.ComfySnapshot(
                 running=False, version=None, job_id=None, queue_depth=0,
-                last_job=None, last_error=None,
+                last_job=None, last_error=None, start_log=None,
                 pending=state.Pending.STARTING,
+            ),
+        )
+    elif name == "comfy-start-failed":
+        # dev-only: a panel-initiated start that timed out — the
+        # captured log is the only why-did-it-fail surface
+        snap = state.Snapshot(
+            card=state.CardReading(9.8, 16.0, now, False),
+            swap=state.SwapSnapshot(
+                reachable=True, paused=False,
+                models=_models(loaded=("qwen-27B-IQ4", "embedding")),
+                version="v279", last_error=None, pending=None,
+            ),
+            comfy=state.ComfySnapshot(
+                running=False, version=None, job_id=None, queue_depth=0,
+                last_job=None, last_error=None,
+                start_log="~/.local/state/perch/comfyui.log",
+                pending=None,
             ),
         )
     else:
@@ -148,10 +166,12 @@ class MockProvider(Provider):
 
     def __init__(self):
         forced = os.environ.get("PERCH_MOCK_STATE")
-        if forced is not None and forced not in _CYCLE + ("comfy-starting",):
+        valid = _CYCLE + ("comfy-starting", "comfy-start-failed")
+        if forced is not None and forced not in valid:
             raise ValueError(
                 f"PERCH_MOCK_STATE: unknown state {forced!r} "
-                f"(valid: {', '.join(_CYCLE)}, comfy-starting)"
+                f"(valid: {', '.join(_CYCLE)}, comfy-starting, "
+                f"comfy-start-failed)"
             )
         self._forced = forced
         self._index = 0

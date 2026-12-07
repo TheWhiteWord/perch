@@ -1,7 +1,9 @@
 """The ComfyUI section: light + queue dots, the same power-toggle pattern
 (Start when stopped, Stop when running), restart, cancel (shown only
-while a job runs), free VRAM, open ComfyUI, and the collapsed "More"
-expander with the honest last-job line."""
+while a job runs), free VRAM, open ComfyUI, the collapsed "More"
+expander with the honest last-job line, and the logs disclosure — home
+of the captured-start-log link that appears after a failed
+panel-initiated start."""
 
 from __future__ import annotations
 
@@ -72,7 +74,9 @@ class ComfySection(Gtk.Box):
         self.append(self._error)
 
         # the version/logs footer opens on its own, like swap's —
-        # ComfyUI's own UI is the log surface perch links to
+        # ComfyUI's own UI is the log surface perch links to. A failed
+        # panel-initiated start surfaces here too: the only link to
+        # the captured log that holds the why
         self._logs_revealer = Gtk.Revealer()
         self._logs_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
         footer = Gtk.Box(spacing=8)
@@ -80,6 +84,16 @@ class ComfySection(Gtk.Box):
         self._version.add_css_class("detail")
         footer.append(self._version)
         footer.append(Gtk.Box(hexpand=True))
+        self._start_log_link = Gtk.Button.new_with_label("start log")
+        self._start_log_link.add_css_class("flat")
+        self._start_log_link.add_css_class("link")
+        self._start_log_link.set_has_frame(False)
+        self._start_log_link.set_tooltip_text("Open the captured start log")
+        self._start_log_link.set_visible(False)
+        self._start_log_link.connect(
+            "clicked", lambda *_: self._fire("start_log", intents.OpenComfyLog())
+        )
+        footer.append(self._start_log_link)
         self._logs_link = Gtk.Button.new_with_label("logs")
         self._logs_link.add_css_class("flat")
         self._logs_link.set_has_frame(False)
@@ -150,6 +164,11 @@ class ComfySection(Gtk.Box):
         self._enabled["open_ui"] = not stopped
         set_dimmed(self._open_ui, stopped)
         set_dimmed(self._logs_link, stopped)
+        # the failed-start log link: visible only while a panel-initiated
+        # start's captured log is the active diagnostic (cleared when
+        # the server is up — the provider owns that transition)
+        self._start_log_link.set_visible(snap.start_log is not None)
+        self._enabled["start_log"] = snap.start_log is not None
 
         if snap.last_job:
             self._last_job.set_text(f"last job used {snap.last_job}")

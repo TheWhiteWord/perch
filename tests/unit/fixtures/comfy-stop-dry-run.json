@@ -1,0 +1,1 @@
+{"schema": "envelope/1", "type": "envelope", "ok": true, "command": "stop", "version": "1.16.0", "where": null, "data": {"stopped": false, "dry_run": true, "verified": true, "untracked": true, "pid": 6494, "cmdline": ["python", "main.py", "--preview-method", "auto", "--fast-disk"], "cwd": "/mnt/AI/ComfyUI-Easy-Install/ComfyUI"}, "error": null, "changed": false}

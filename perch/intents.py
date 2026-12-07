@@ -77,6 +77,11 @@ class OpenComfyUi(_Intent):
 
 
 @dataclass(frozen=True)
+class OpenComfyLog(_Intent):
+    pass
+
+
+@dataclass(frozen=True)
 class CancelJob(_Intent):
     id: str
 
@@ -99,6 +104,7 @@ Intent = (
     | ComfyStop
     | ComfyRestart
     | OpenComfyUi
+    | OpenComfyLog
     | CancelJob
     | Free
 )
