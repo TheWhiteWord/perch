@@ -94,7 +94,7 @@ the design — no surface asks for it.
 | Element in the design | Data source (`research/capabilities.md`) |
 |---|---|
 | Swap start/stop buttons | no endpoint — daemon lifecycle: start = detached spawn of the swap binary with the production config (verified stage 0); stop = resolve the `:8080` listener's pid, verify it is `llama-swap`, SIGTERM. Never touches other swap instances (e.g. the `bella` one on `:8000`) |
-| Card-room ring/bar (header + tray arc) | freshest of the two device-wide readings: swap `/api/performance` GPU mem (fresh while a swap model is loaded) and ComfyUI's `vram_free` (fresh while ComfyUI runs); stale only when both are blind (`task/integration-plan.md` → Stage 0 decisions) |
+| Card-room ring/bar (header + tray arc) | freshest of the device-wide readings, the direct nvidia-smi source primary (fresh always, ~5 s poll), swap `/api/performance` GPU mem and ComfyUI's `vram_free` fallback (fresh while their service reports); stale only when every source is blind (user decision 2026-12-07, amending the Stage-0 two-source pick — swap freezes its monitor when idle, so "both services blind" was the normal empty state) |
 | Swap section light | `/running` + `/v1/models` states (or SSE `modelStatus`) |
 | Swap banner (paused) | SSE `pauseChanged` — REST cannot distinguish paused from idle |
 | Swap banner (unreachable) | connection failure, explicit |

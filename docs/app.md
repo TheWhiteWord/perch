@@ -142,8 +142,10 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
   The UI emits; it never executes.
 - `perch/provider.py` — the snapshot-source interface (the seam).
   `perch/provider_hub.py` — the live composition: both sections live,
-  the card gauge is the freshest of the two device-wide readings by
-  read time (stale only when both sources are blind); the snapshot is
+  the card gauge is the freshest of the device-wide readings by read
+  time, with the direct nvidia-smi source (`providers/card.py`) as
+  primary — it answers with the services down or frozen, so the gauge
+  goes stale only when every source is blind; the snapshot is
   painted once both sections have answered, so neither section's
   startup silence renders as its failure state.
   `perch/provider_mock.py` — the mock. Either reaches the panel
@@ -164,6 +166,7 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 | `provider_hub.py` | Live composition: both sections live, freshest-of-two card pick, comfy poll cadence |
 | `providers/swap.py` | Live llama-swap adapter: SSE primary, REST backfill, performance poll |
 | `providers/comfy.py` | Live ComfyUI adapter: 1 Hz state polling on `:8188` (5 s tray-only) |
+| `providers/card.py` | Direct card source: nvidia-smi poll (5 s), the primary gauge reading — device state, not a service's |
 | `provider_mock.py` | Six-state cycling mock, `PERCH_MOCK_STATE` override |
 | `app.py` | Application lifecycle, provider→UI wiring, intent dispatch to executors |
 | `executors/swap.py` | Swap intents → swap API calls + daemon lifecycle |
@@ -187,10 +190,13 @@ else at the boundary (source rows: `research/capabilities.md`).
 
 **`CardReading`** — device-wide VRAM (no per-model numbers exist):
 `used_gib`/`total_gib` → ring gauge + usage bar; `read_at` (monotonic) →
-freshest-of-two pick between swap `/api/performance` and ComfyUI
-`vram_free` (a reading's `read_at` reflects its sample's age, so a
-frozen sample loses the pick against a live source); `stale` → dimmed
-ring + "card reading stale" label.
+freshest pick among the direct nvidia-smi source (`providers/card.py`,
+the primary), swap `/api/performance`, and ComfyUI `vram_free` — a
+reading's `read_at` reflects its sample's age, so a frozen or failed
+source loses the pick against any live one (the direct source's failure
+re-emits its last reading flagged stale at its original read time, so
+it never beats a live fallback); `stale` → dimmed ring + "card reading
+stale" label, and with the direct source it means every source is blind.
 
 **`SwapSnapshot`**: `reachable` → red unreachable banner, power toggle
 Start/Stop, section dimming; `paused` → amber "inference stopped" banner
@@ -322,8 +328,10 @@ both services (swap on `:8080`, ComfyUI on `:8188`):
   row) renders the amber crash line with the logs link while nothing is
   loaded; it never renders "all good". The line is one ellipsized line
   with the full text on hover.
-- **Stale card** — with every model unloaded and ComfyUI down, the
-  monitor's frozen samples keep the last reading, dimmed stale.
+- **Card reading** — the direct nvidia-smi source keeps the gauge
+  fresh with the services down or frozen: an unload or stop reflects
+  in the gauge within one 5 s poll, undimmed; the dimmed stale label
+  appears only when every source is blind.
 - **Render running** — queue dots at depth 2, busy light pulse, swap
   section unaffected; Cancel mid-job ends the current job (terminal
   status `cancelled`), the queued one takes over, and the completed
