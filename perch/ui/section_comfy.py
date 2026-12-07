@@ -22,7 +22,7 @@ class ComfySection(Gtk.Box):
         self._enabled = {"power": True, "restart": False, "cancel": False,
                          "free": False, "open_ui": False}
 
-        row = Gtk.Box(spacing=8)
+        row = Gtk.Box(spacing=6)  # tighter than swap: two more buttons can show here
         section_icon = Gtk.Image.new_from_icon_name(_SECTION_ICON)
         section_icon.set_pixel_size(18)
         row.append(section_icon)
@@ -58,7 +58,29 @@ class ComfySection(Gtk.Box):
         self._expand = icon_button("pan-down-symbolic", "More")
         self._expand.connect("clicked", lambda *_: self._toggle())
         row.append(self._expand)
+
+        self._logs_toggle = icon_button("utilities-terminal-symbolic", "Logs")
+        self._logs_toggle.connect("clicked", lambda *_: self._toggle_logs())
+        row.append(self._logs_toggle)
         self.append(row)
+
+        # the version/logs footer opens on its own, like swap's —
+        # ComfyUI's own UI is the log surface perch links to
+        self._logs_revealer = Gtk.Revealer()
+        self._logs_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
+        footer = Gtk.Box(spacing=8)
+        self._version = Gtk.Label(label="ComfyUI")
+        self._version.add_css_class("detail")
+        footer.append(self._version)
+        footer.append(Gtk.Box(hexpand=True))
+        self._logs_link = Gtk.Button.new_with_label("logs")
+        self._logs_link.add_css_class("flat")
+        self._logs_link.set_has_frame(False)
+        self._logs_link.set_tooltip_text("Open ComfyUI")
+        self._logs_link.connect("clicked", lambda *_: self._fire("open_ui", intents.OpenComfyUi()))
+        footer.append(self._logs_link)
+        self._logs_revealer.set_child(footer)
+        self.append(self._logs_revealer)
 
         self._revealer = Gtk.Revealer()
         self._revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
@@ -108,11 +130,16 @@ class ComfySection(Gtk.Box):
         self._enabled["open_ui"] = not stopped
         set_dimmed(self._open_ui, stopped)
 
+        self._enabled["open_ui"] = not stopped
+        set_dimmed(self._open_ui, stopped)
+        set_dimmed(self._logs_link, stopped)
+
         if snap.last_job:
             self._last_job.set_text(f"last job used {snap.last_job}")
             self._last_job.set_visible(True)
         else:
             self._last_job.set_visible(False)
+        self._version.set_text(f"ComfyUI {snap.version}" if snap.version else "ComfyUI")
 
     def _power_clicked(self) -> None:
         intent = intents.ComfyStart() if self._stopped else intents.ComfyStop()
@@ -132,3 +159,9 @@ class ComfySection(Gtk.Box):
         reveal = not self._revealer.get_reveal_child()
         self._revealer.set_reveal_child(reveal)
         set_icon(self._expand, "pan-up-symbolic" if reveal else "pan-down-symbolic")
+
+    def _toggle_logs(self) -> None:
+        # the terminal icon stays put — the reveal itself shows the state
+        self._logs_revealer.set_reveal_child(
+            not self._logs_revealer.get_reveal_child()
+        )

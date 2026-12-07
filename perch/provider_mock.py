@@ -51,6 +51,7 @@ def _models(loaded=(), starting=()):
 def _comfy(running=True, job=None, depth=0, last="sdxl-base"):
     return state.ComfySnapshot(
         running=running,
+        version="0.34.2" if running else None,
         job_id=job,
         queue_depth=depth,
         last_job=last if running else None,
@@ -132,8 +133,9 @@ def _state(name: str) -> state.Snapshot:
                 version="v279", last_error=None, pending=None,
             ),
             comfy=state.ComfySnapshot(
-                running=False, job_id=None, queue_depth=0, last_job=None,
-                last_error=None, pending=state.Pending.STARTING,
+                running=False, version=None, job_id=None, queue_depth=0,
+                last_job=None, last_error=None,
+                pending=state.Pending.STARTING,
             ),
         )
     else:

@@ -108,7 +108,7 @@ providers (mock now, live adapters later)        ui/ (pure presentation)
 | `ui/lights.py` | Indicator light + busy pulse, queue-depth dots |
 | `ui/banners.py` | unreachable / paused / crash banners (with logs link) |
 | `ui/section_swap.py` | Swap section: light, power toggle, pause/resume, unload-all, open UI, Models expander (chips), logs disclosure (version + logs link) |
-| `ui/section_comfy.py` | ComfyUI section: light, queue dots, power toggle, restart, cancel, free, open UI, More expander |
+| `ui/section_comfy.py` | ComfyUI section: light, queue dots, power toggle, restart, cancel, free, open UI, More expander, logs disclosure (version + logs link) |
 | `ui/chips.py` | Model chip grid, per-kind symbolic icons |
 | `ui/buttons.py` | Shared flat icon-button helper (sizing, dim-not-disable) |
 | `icons/` | Hand-drawn symbolic SVGs with no Adwaita equivalent (cpu chip, chat bubble, embed hierarchy), added to the icon-theme search path at startup |
@@ -132,10 +132,11 @@ loaded/starting/idle, `models[].kind` → chip icon; `version` → footer;
 loaded — empty is never "all good"); `pending` → "starting…" for a
 panel-initiated daemon start.
 
-**`ComfySnapshot`**: `running` → light + power toggle; `job_id` →
-cancel button (visible only while a job runs) + busy pulse; `queue_depth`
-→ dots; `last_job` → "last job used X" line (honesty label — never "is
-loaded"); `last_error` → live-but-broken state; `pending` → "starting…".
+**`ComfySnapshot`**: `running` → light + power toggle; `version` →
+logs-footer text; `job_id` → cancel button (visible only while a job
+runs) + busy pulse; `queue_depth` → dots; `last_job` → "last job used X"
+line (honesty label — never "is loaded"); `last_error` → live-but-broken
+state; `pending` → "starting…".
 
 **Intents** (exact names, frozen): `SwapStart()` `SwapStop()`
 `Preload(id)` `Unload(id)` `PauseAll()` `Resume()` `UnloadAll()`

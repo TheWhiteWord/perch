@@ -30,13 +30,17 @@ handoff that was cut short), so implementers do not have to parse its JS.
    - **ComfyUI:** indicator light + queue dots; the same power-toggle
      pattern (Start when stopped, Stop when running); then restart, cancel
      current job — shown only while a job runs — free VRAM, open ComfyUI;
-     collapsed "More" expander.
+     a "logs" disclosure (version + logs link, like swap's) and a collapsed
+     "More" expander — each opens on its own.
 3. **Detail layers (expand = a decision).**
    - Models: per-model icon chips — loaded = green fill, starting = amber
      pulsing, idle = neutral, all dimmed when swap is down; click a chip =
      preload or unload intent.
    - Logs (its own disclosure, independent of Models): swap version +
      logs link.
+   - ComfyUI logs (its own disclosure, independent of More): ComfyUI
+     version + logs link — ComfyUI's own UI is the log surface perch
+     links to (no crash surface exists; `research/capabilities.md`).
    - ComfyUI "More": the last-job line, honestly labeled ("last job used X").
 
 ## Visual language
@@ -97,7 +101,8 @@ the design — no surface asks for it.
 | Cancel button (while a job runs) | current job id from `/api/jobs` → `POST /api/jobs/{id}/cancel` |
 | Free-VRAM button | `POST /free {"unload_models": true, "free_memory": true}` |
 | ComfyUI start/stop/restart feedback | locally-initiated pending action, then port/state; stop envelope is typed (`port_not_listening`, `unverified_process`) |
-| Version footer | `/api/version` |
+| Swap version footer | `/api/version` |
+| ComfyUI version footer | `/system_stats` `comfyui_version` |
 
 ## Notes for the GTK port
 

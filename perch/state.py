@@ -71,6 +71,7 @@ class SwapSnapshot:
 @dataclass(frozen=True)
 class ComfySnapshot:
     running: bool
+    version: str | None  # from /system_stats comfyui_version, when up
     job_id: str | None  # current running job — the cancel target
     queue_depth: int  # pending queue — the depth dots
     last_job: str | None  # checkpoint of the last job — "last job used X"
