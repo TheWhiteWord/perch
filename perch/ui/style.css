@@ -183,7 +183,7 @@ the theme's blue */
    per entry, the running one ringed; a deep queue wraps to a new
    row of dots rather than widening anything */
 .queue-box {
-  background-color: alpha(@window_fg_color, 0.04);
+  background-color: transparent;
   border: 1px solid alpha(@window_fg_color, 0.22);
   border-radius: 8px;
   padding: 4px 6px;
