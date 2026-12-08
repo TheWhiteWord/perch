@@ -61,12 +61,14 @@ window.background {
   background-color: @success_color;
 }
 
-/* action buttons */
+/* action buttons — outlined squares (the mockup's faint button
+   outlines), flat fill otherwise */
 .ib {
   min-width: 28px;
   min-height: 28px;
   padding: 0;
   border-radius: 7px;
+  border: 1px solid alpha(@window_fg_color, 0.15);
 }
 .ib.power {
   min-width: 34px;
@@ -112,20 +114,24 @@ confirms it landed (or its honest timeout) */
   padding: 0 2px;
 }
 
-/* model chips */
+/* model chips — the same faint outline at rest; the state colour
+   rides the border too (loaded green, starting amber) */
 .chip {
   min-width: 36px;
   min-height: 36px;
   padding: 0;
   border-radius: 10px;
+  border: 1px solid alpha(@window_fg_color, 0.15);
 }
 .chip.loaded {
   background-color: alpha(@success_color, 0.14);
   color: @success_color;
+  border-color: alpha(@success_color, 0.45);
 }
 .chip.starting {
   background-color: alpha(@warning_color, 0.08);
   color: @warning_color;
+  border-color: alpha(@warning_color, 0.45);
   animation: perch-pulse 1.3s ease-in-out infinite;
 }
 
