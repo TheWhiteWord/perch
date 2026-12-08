@@ -110,8 +110,8 @@ class ComfySection(Gtk.Box):
         # rows wrap at the bars' width — a deep queue never widens
         # the window, it takes another line of dots
         self._queue_flow.set_max_children_per_line(30)
-        self._queue_flow.set_row_spacing(4)
-        self._queue_flow.set_column_spacing(6)
+        self._queue_flow.set_row_spacing(2)
+        self._queue_flow.set_column_spacing(3)
         self._queue_box.append(self._queue_flow)
         self._queue_box.set_visible(False)
         self._queue_box.set_margin_end(10)
