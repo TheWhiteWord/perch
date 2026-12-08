@@ -8,6 +8,10 @@ window.background {
 }
 
 .panel {
+  /* the card keeps a dark gutter on its right side too — symmetric
+     with the window's left padding; the records rail rides the
+     card's edge, which now sits inside the window */
+  margin: 0 12px 0 0;
   padding: 12px 0 12px 12px;
   border-radius: 14px;
   background-color: alpha(@window_bg_color, 0.85);
