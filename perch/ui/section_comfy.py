@@ -11,9 +11,11 @@ elapsed line, all from the /ws observer (elapsed alone when the job's
 progress is private to its submitting client). Terminal: the records
 list — every render the server still remembers, newest on top, as
 objects composed of the frozen bar (green = completed, red = failed
-or cancelled), the last steps seen, the run duration, the requested
-checkpoint, and — failures only — the upstream exception attached to
-the record. Five records fit; past that the list scrolls. The per-row
+or cancelled) and the outcome's text: completed keeps its steps,
+duration, and checkpoint line plus a small picture icon that opens
+the render's saved output; failed/cancelled show only the red
+status word, the exception (or the steps it died at) on hover. Five
+records fit; past that the list scrolls. The per-row
 X and the clear button hide records (view state over server truth —
 a ComfyUI restart empties the list for real). No pause state exists:
 upstream has no pause mechanism, and none is invented."""
@@ -294,9 +296,10 @@ class ComfySection(Gtk.Box):
 
     def _record_row(self, rec: state.JobRecord) -> Gtk.Box:
         """One terminal render as an object: the frozen bar (green =
-        completed, red = failed/cancelled), last steps, run duration,
-        the requested checkpoint, and — failures only — the upstream
-        exception attached to the record."""
+        completed, red = failed/cancelled) and the outcome's text —
+        completed: the small green output icon, steps, run duration,
+        and the requested checkpoint; failed/cancelled: the red status
+        word, the details on hover."""
         # spacing 0 and the trough centered in the X button's height:
         # the row reads as bar-then-text with no dead band between
         row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -336,20 +339,43 @@ class ComfySection(Gtk.Box):
             parts.append(info)
         if rec.model is not None:
             parts.append(rec.model)
-        label = Gtk.Label(label=" · ".join(parts) if parts else rec.status)
+        joined = " · ".join(parts)
+
+        if rec.status in ("failed", "cancelled"):
+            # the outcome is the text: the red bar already says it, the
+            # word says it again; what the row hides (the exception, or
+            # the steps it died at) surfaces on hover
+            word = Gtk.Label(label=rec.status)
+            word.add_css_class("rec-err")
+            word.set_halign(Gtk.Align.START)
+            row.set_tooltip_text(rec.error or joined or rec.status)
+            row.append(word)
+            return row
+
+        line = Gtk.Box(spacing=4)
+        if rec.output is not None:
+            # the section's own picture icon, small: the render's
+            # saved output, one click from the default viewer
+            open_btn = Gtk.Button()
+            icon = Gtk.Image.new_from_icon_name(_SECTION_ICON)
+            icon.set_pixel_size(14)
+            open_btn.set_child(icon)
+            open_btn.add_css_class("flat")
+            open_btn.add_css_class("rec-open")
+            open_btn.set_has_frame(False)
+            open_btn.set_tooltip_text("Open the render's output image")
+            filename, subfolder, _type = rec.output
+            open_btn.connect(
+                "clicked", lambda *_: self._on_intent(
+                    intents.OpenRenderOutput(filename, subfolder), True))
+            line.append(open_btn)
+        label = Gtk.Label(label=joined if parts else rec.status)
         label.add_css_class("detail")
         label.set_halign(Gtk.Align.START)
         label.set_ellipsize(Pango.EllipsizeMode.END)
         label.set_tooltip_text(rec.model or rec.status)
-        row.append(label)
-
-        if rec.error is not None:
-            error = Gtk.Label(label=f"{rec.status}: {rec.error}")
-            error.add_css_class("rec-err")
-            error.set_halign(Gtk.Align.START)
-            error.set_ellipsize(Pango.EllipsizeMode.END)
-            error.set_tooltip_text(rec.error)
-            row.append(error)
+        line.append(label)
+        row.append(line)
         return row
 
     def _dismiss(self, job_id: str) -> None:

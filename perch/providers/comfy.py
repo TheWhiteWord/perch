@@ -177,6 +177,26 @@ def parse_job_checkpoint(payload: Any) -> str | None:
     return None
 
 
+def parse_job_output(payload: Any) -> tuple[str, str, str] | None:
+    """The job's first saved output image → (filename, subfolder,
+    "output"). `outputs` maps output-node ids to their artifacts
+    (live-verified shape: node → {"images": [{filename, subfolder,
+    type}]}); only type "output" is a durable render — temp/preview
+    artifacts are addressed to the submitter and vanish. A workflow
+    that saved nothing (or a failed run) yields None: no icon."""
+    if not isinstance(payload, dict):
+        return None
+    for node in (payload.get("outputs") or {}).values():
+        if not isinstance(node, dict):
+            continue
+        for image in node.get("images") or []:
+            if (isinstance(image, dict) and image.get("type") == "output"
+                    and image.get("filename")):
+                return (str(image["filename"]),
+                        str(image.get("subfolder") or ""), "output")
+    return None
+
+
 # --- live provider ---
 
 
@@ -210,7 +230,8 @@ class ComfyProvider:
         self._observed_order: list[str] = []
         # requested checkpoint per job id, from the detail fetch —
         # pruned to the ids the records window still shows
-        self._models: dict[str, str | None] = {}
+        self._details: dict[str, tuple[str | None,
+                                       tuple[str, str, str] | None]] = {}
         # panel-own knowledge (executor-set, snapshot-borne):
         self._pending: state.Pending | None = None
         self._note: str | None = None  # typed stop feedback
@@ -325,12 +346,13 @@ class ComfyProvider:
         """Row truth + what perch observed, per record: the frozen
         fraction and step count from the /ws observer (a completed
         render is 1.0 by definition; an unobserved ending honestly
-        0.0), and the requested checkpoint from the detail fetch
-        (cached per id, best-effort: a 404 names nothing). Runs under
-        the lock from the poll thread."""
+        0.0), and the requested checkpoint plus the saved output
+        image from the detail fetch (cached per id, best-effort: a
+        404 names nothing and opens nothing). Runs under the lock
+        from the poll thread."""
         out = []
         for rec in records:
-            model = self._model_for(rec.id)
+            model, output = self._detail_for(rec.id)
             obs = self._observed.get(rec.id)
             fraction = (1.0 if rec.status == "completed"
                         else obs.fraction if obs is not None else 0.0)
@@ -339,21 +361,27 @@ class ComfyProvider:
             out.append(state.JobRecord(
                 id=rec.id, status=rec.status, fraction=fraction,
                 steps=steps, duration_s=rec.duration_s,
-                model=model, error=rec.error))
+                model=model, error=rec.error, output=output))
         shown = {rec.id for rec in records}
-        self._models = {jid: m for jid, m in self._models.items() if jid in shown}
+        self._details = {jid: d for jid, d in self._details.items()
+                         if jid in shown}
         return tuple(out)
 
-    def _model_for(self, job_id: str) -> str | None:
-        if job_id in self._models:
-            return self._models[job_id]
+    def _detail_for(self, job_id: str) -> tuple[str | None,
+                                                tuple[str, str, str] | None]:
+        """(requested checkpoint, saved output) from the job detail —
+        one fetch answers both, cached for the record's life."""
+        if job_id in self._details:
+            return self._details[job_id]
+        detail = None
         try:
-            model = parse_job_checkpoint(
-                _get_json(self._base, f"/api/jobs/{job_id}"))
+            detail = _get_json(self._base, f"/api/jobs/{job_id}")
         except urllib.error.HTTPError:
-            model = None  # evicted between list and detail: no name
-        self._models[job_id] = model
-        return model
+            pass  # evicted between list and detail: no name, no image
+        pair = (parse_job_checkpoint(detail) if detail else None,
+                parse_job_output(detail) if detail else None)
+        self._details[job_id] = pair
+        return pair
 
     def _mark_stopped(self) -> None:
         """Refused connection: the normal stopped state. The records

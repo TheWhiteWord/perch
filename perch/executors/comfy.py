@@ -13,10 +13,12 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Callable
 
@@ -30,6 +32,11 @@ _LOG_DIR = os.path.join(
     os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "perch"
 )
 _LOG_PATH = os.path.join(_LOG_DIR, "comfyui.log")
+
+_RENDER_DIR = os.path.join(
+    os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")),
+    "perch", "renders",
+)
 
 
 # --- parse boundary (pure; unit-tested against recorded envelopes) ---
@@ -54,6 +61,30 @@ def open_comfy_ui() -> None:
 
 def open_comfy_log() -> None:
     subprocess.run(["xdg-open", _LOG_PATH], check=False, timeout=_TIMEOUT_S)
+
+
+def open_render_output(filename: str, subfolder: str) -> None:
+    """A completed record's output image, in the default viewer. The
+    image is fetched over `/view` into perch's cache and opened as a
+    local file — the panel never learns ComfyUI's install path. A
+    cached name is opened as-is: renders are immutable. A fetch that
+    fails (server stopped, artifact evicted) degrades to opening the
+    `/view` URL itself — the click still shows something."""
+    name = os.path.basename(filename)  # server truth, path-safe anyway
+    path = os.path.join(_RENDER_DIR, name)
+    url = (f"{_BASE}/view?filename={urllib.parse.quote(filename)}"
+           f"&subfolder={urllib.parse.quote(subfolder)}&type=output")
+    if not os.path.exists(path):
+        try:
+            os.makedirs(_RENDER_DIR, exist_ok=True)
+            req = urllib.request.Request(url)
+            with urllib.request.urlopen(req, timeout=_TIMEOUT_S) as resp:
+                with open(path, "wb") as fh:
+                    shutil.copyfileobj(resp, fh)
+        except (urllib.error.URLError, OSError):
+            subprocess.run(["xdg-open", url], check=False, timeout=_TIMEOUT_S)
+            return
+    subprocess.run(["xdg-open", path], check=False, timeout=_TIMEOUT_S)
 
 
 def cancel_job(job_id: str) -> None:

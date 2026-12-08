@@ -97,7 +97,10 @@ class JobRecord:
     definition, an unobserved cancelled/failed one honestly 0.0 — and
     `steps` the last step count seen (None when the job's progress was
     private to its submitter). `model` is the checkpoint the workflow
-    requested, fetched from the job detail; None until it lands."""
+    requested, fetched from the job detail; None until it lands.
+    `output` is the first image the detail's outputs list (filename,
+    subfolder, "output") — completed renders only, None when the
+    workflow saved nothing."""
 
     id: str
     status: str  # completed | failed | cancelled
@@ -106,6 +109,7 @@ class JobRecord:
     duration_s: int | None  # execution_end_time - execution_start_time
     model: str | None
     error: str | None  # failed only, one line ("node: message")
+    output: tuple[str, str, str] | None = None  # (filename, subfolder, type)
 
 
 @dataclass(frozen=True)

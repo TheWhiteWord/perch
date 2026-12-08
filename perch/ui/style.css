@@ -210,6 +210,17 @@ at the fraction a cancel actually reached */
 .rec-x:hover {
   opacity: 1.0;
 }
+/* the completed record's output icon: the section's picture icon,
+   small, in the panel's own foreground color */
+.rec-open {
+  min-width: 16px;
+  min-height: 16px;
+  padding: 0;
+}
+.rec-open:hover {
+  background-color: alpha(@window_fg_color, 0.1);
+  border-radius: 4px;
+}
 .rec-err {
   font-size: x-small;
   color: @error_color;

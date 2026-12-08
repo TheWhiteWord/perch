@@ -22,6 +22,7 @@ from perch import state
 from perch.providers.comfy import (
     ComfyReading,
     parse_job_checkpoint,
+    parse_job_output,
     parse_job_record,
     parse_jobs,
     parse_progress,
@@ -169,6 +170,34 @@ class CheckpointTests(unittest.TestCase):
     def test_no_loader_names_nothing(self):
         self.assertIsNone(parse_job_checkpoint({"workflow": {"prompt": {}}}))
         self.assertIsNone(parse_job_checkpoint({}))
+
+
+class OutputImageTests(unittest.TestCase):
+    """The completed record's saved image — the icon's click target
+    (live-verified shape 2026-12-09: node → images[{filename,
+    subfolder, type}], type "output" for a durable render)."""
+
+    def test_first_saved_output_image(self):
+        self.assertEqual(
+            parse_job_output(_fixture("comfy-job-detail.json")),
+            ("perch_t05_00001_.png", "", "output"),
+        )
+
+    def test_temp_artifacts_are_not_renders(self):
+        # a preview/temp image is addressed to the submitter and
+        # vanishes — it is not the record's object
+        self.assertIsNone(parse_job_output(
+            {"outputs": {"9": {"images": [
+                {"filename": "p.png", "subfolder": "", "type": "temp"}]}}}))
+        self.assertIsNone(parse_job_output(
+            {"outputs": {"9": {"images": [{"filename": "", "subfolder": "",
+                                           "type": "output"}]}}}))
+
+    def test_no_outputs_names_nothing(self):
+        # a failed run or a workflow that saved nothing: no icon
+        self.assertIsNone(parse_job_output({}))
+        self.assertIsNone(parse_job_output({"outputs": {}}))
+        self.assertIsNone(parse_job_output(None))
 
 
 class SnapshotAssemblyTests(unittest.TestCase):

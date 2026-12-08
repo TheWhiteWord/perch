@@ -82,6 +82,12 @@ class OpenComfyLog(_Intent):
 
 
 @dataclass(frozen=True)
+class OpenRenderOutput(_Intent):
+    filename: str
+    subfolder: str
+
+
+@dataclass(frozen=True)
 class CancelJob(_Intent):
     id: str
 
@@ -105,6 +111,7 @@ Intent = (
     | ComfyRestart
     | OpenComfyUi
     | OpenComfyLog
+    | OpenRenderOutput
     | CancelJob
     | Free
 )
