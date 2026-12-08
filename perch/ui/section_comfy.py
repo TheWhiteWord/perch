@@ -340,10 +340,15 @@ class ComfySection(Gtk.Box):
 
     @staticmethod
     def _batch_dot(dot: state.JobDot) -> Gtk.Widget:
-        """One queue entry: a small coloured box; the running one
-        carries a light outer ring with breathing space."""
+        """One queue entry: a 7px coloured dot. The FlowBox's
+        homogeneous cells are as tall as the ringed child — centering
+        keeps every dot its own size instead of filling the cell as a
+        rounded square. The running one carries the light outer ring
+        with breathing space."""
         inner = Gtk.Box()
         inner.add_css_class("b-dot")
+        inner.set_halign(Gtk.Align.CENTER)
+        inner.set_valign(Gtk.Align.CENTER)
         status = ("b-ok" if dot.status == "completed"
                   else "b-err" if dot.status in ("failed", "cancelled")
                   else "b-run" if dot.status == "running"
@@ -353,6 +358,8 @@ class ComfySection(Gtk.Box):
             return inner
         ring = Gtk.Box()
         ring.add_css_class("b-ring")
+        ring.set_halign(Gtk.Align.CENTER)
+        ring.set_valign(Gtk.Align.CENTER)
         ring.append(inner)
         return ring
 
