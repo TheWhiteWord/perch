@@ -86,12 +86,12 @@ class Panel(Gtk.Box):
 
     def _swap_banners(self, snap: state.SwapSnapshot):
         if not snap.reachable:
-            yield banner("err", "network-offline-symbolic", "swap unreachable")
+            yield banner("err", "perch-unreachable-symbolic", "swap unreachable")
         elif snap.paused:
-            yield banner("warn", "media-playback-pause-symbolic", "inference stopped")
+            yield banner("warn", "perch-paused-banner-symbolic", "inference stopped")
         elif snap.last_error and not any(
             m.state is state.ModelLoadState.LOADED for m in snap.models
         ):
             # empty is never rendered as all-good — the why lives in the logs
-            yield banner("warn", "dialog-warning-symbolic", snap.last_error,
+            yield banner("warn", "perch-warning-symbolic", snap.last_error,
                          on_logs=lambda: self._on_intent(intents.OpenSwapUi(), True))

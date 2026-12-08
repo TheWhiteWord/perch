@@ -32,25 +32,25 @@ class SwapSection(Gtk.Box):
         row.append(self._light)
         row.append(Gtk.Box(hexpand=True))
 
-        self._power = icon_button("media-playback-stop-symbolic", "Stop llama-swap")
+        self._power = icon_button("perch-stop-symbolic", "Stop llama-swap")
         self._power.add_css_class("power")
         self._power.connect("clicked", lambda *_: self._power_clicked())
         row.append(self._power)
 
-        self._pause = icon_button("media-playback-pause-symbolic", "Stop all inference")
+        self._pause = icon_button("perch-pause-symbolic", "Stop all inference")
         self._pause.connect("clicked", lambda *_: self._pause_clicked())
         row.append(self._pause)
 
         self._unload_all = icon_button(
-            "edit-clear-all-symbolic", "Unload all (also embedding)")
+            "perch-unload-all-symbolic", "Unload all (also embedding)")
         self._unload_all.connect("clicked", lambda *_: self._unload_all_clicked())
         row.append(self._unload_all)
 
-        self._open_ui = icon_button("window-new-symbolic", "Open swap UI")
+        self._open_ui = icon_button("perch-open-external-symbolic", "Open swap UI")
         self._open_ui.connect("clicked", lambda *_: self._fire("open_ui", intents.OpenSwapUi()))
         row.append(self._open_ui)
 
-        self._expand = icon_button("pan-down-symbolic", "Models")
+        self._expand = icon_button("perch-expand-symbolic", "Models")
         self._expand.connect("clicked", lambda *_: self._toggle_models())
         row.append(self._expand)
         self.append(row)
@@ -86,17 +86,17 @@ class SwapSection(Gtk.Box):
             update_light(self._light, "idle")
 
         # power toggle: the single home of the daemon lifecycle pair
-        set_icon(self._power, "media-playback-start-symbolic" if down else "media-playback-stop-symbolic")
+        set_icon(self._power, "perch-start-symbolic" if down else "perch-stop-symbolic")
         self._power.set_tooltip_text("Start llama-swap" if down else "Stop llama-swap")
         self._enabled["power"] = True
         self._down = down
 
         if snap.paused:
-            set_icon(self._pause, "media-playback-start-symbolic")
+            set_icon(self._pause, "perch-start-symbolic")
             self._pause.set_tooltip_text("Resume")
             self._enabled["pause"] = not down
         else:
-            set_icon(self._pause, "media-playback-pause-symbolic")
+            set_icon(self._pause, "perch-pause-symbolic")
             self._pause.set_tooltip_text("Stop all inference")
             self._enabled["pause"] = not down
 
@@ -146,4 +146,4 @@ class SwapSection(Gtk.Box):
     def _toggle_models(self) -> None:
         reveal = not self._models_revealer.get_reveal_child()
         self._models_revealer.set_reveal_child(reveal)
-        set_icon(self._expand, "pan-up-symbolic" if reveal else "pan-down-symbolic")
+        set_icon(self._expand, "perch-collapse-symbolic" if reveal else "perch-expand-symbolic")

@@ -11,10 +11,10 @@ from perch.ui.buttons import AckTracker, icon_button, set_dimmed, set_icon
 
 KIND_ICONS = {
     state.ModelKind.CHAT: "perch-chat-symbolic",
-    state.ModelKind.VISION: "camera-photo-symbolic",
+    state.ModelKind.VISION: "perch-vision-symbolic",
     state.ModelKind.EMBEDDING: "perch-embed-symbolic",
-    state.ModelKind.TTS: "audio-volume-high-symbolic",
-    state.ModelKind.ASR: "audio-input-microphone-symbolic",
+    state.ModelKind.TTS: "perch-tts-symbolic",
+    state.ModelKind.ASR: "perch-asr-symbolic",
 }
 
 

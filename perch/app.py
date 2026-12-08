@@ -126,7 +126,7 @@ class PerchApp(Adw.Application):
         close.add_css_class("flat")
         close.set_has_frame(False)
         close.set_tooltip_text("Close")
-        close.set_icon_name("window-close-symbolic")
+        close.set_icon_name("perch-close-symbolic")
         close.set_halign(Gtk.Align.END)
         close.set_valign(Gtk.Align.START)
         close.set_margin_top(4)

@@ -15,7 +15,7 @@ from perch.ui.banners import banner
 from perch.ui.buttons import AckTracker, icon_button, set_dimmed, set_icon
 from perch.ui.lights import indicator_light, update_light, queue_dots
 
-_SECTION_ICON = "image-x-generic-symbolic"
+_SECTION_ICON = "perch-image-symbolic"
 
 
 class ComfySection(Gtk.Box):
@@ -38,29 +38,29 @@ class ComfySection(Gtk.Box):
         row.append(self._status_extra)
         row.append(Gtk.Box(hexpand=True))
 
-        self._power = icon_button("media-playback-stop-symbolic", "Stop ComfyUI")
+        self._power = icon_button("perch-stop-symbolic", "Stop ComfyUI")
         self._power.add_css_class("power")
         self._power.connect("clicked", lambda *_: self._power_clicked())
         row.append(self._power)
 
-        self._restart = icon_button("view-refresh-symbolic", "Restart")
+        self._restart = icon_button("perch-restart-symbolic", "Restart")
         self._restart.connect("clicked", lambda *_: self._restart_clicked())
         row.append(self._restart)
 
-        self._cancel = icon_button("process-stop-symbolic", "Cancel current job")
+        self._cancel = icon_button("perch-cancel-symbolic", "Cancel current job")
         self._cancel.connect("clicked", lambda *_: self._cancel_clicked())
         self._cancel.set_visible(False)
         row.append(self._cancel)
 
-        self._free = icon_button("edit-clear-symbolic", "Free VRAM")
+        self._free = icon_button("perch-free-symbolic", "Free VRAM")
         self._free.connect("clicked", lambda *_: self._free_clicked())
         row.append(self._free)
 
-        self._open_ui = icon_button("window-new-symbolic", "Open ComfyUI")
+        self._open_ui = icon_button("perch-open-external-symbolic", "Open ComfyUI")
         self._open_ui.connect("clicked", lambda *_: self._fire("open_ui", intents.OpenComfyUi()))
         row.append(self._open_ui)
 
-        self._expand = icon_button("pan-down-symbolic", "More")
+        self._expand = icon_button("perch-expand-symbolic", "More")
         self._expand.connect("clicked", lambda *_: self._toggle())
         row.append(self._expand)
         self.append(row)
@@ -108,14 +108,14 @@ class ComfySection(Gtk.Box):
             self._notice.remove(child)
         if broken:
             self._notice.append(banner(
-                "warn", "dialog-warning-symbolic", snap.last_error
+                "warn", "perch-warning-symbolic", snap.last_error
             ))
         elif snap.start_log is not None:
             # a panel-initiated start that timed out — the captured log
             # is the only why-did-it-fail surface; cleared by the
             # provider when the server is up
             self._notice.append(banner(
-                "warn", "utilities-terminal-symbolic", "start failed",
+                "warn", "perch-terminal-symbolic", "start failed",
                 on_logs=lambda: self._fire("start_log", intents.OpenComfyLog()),
                 link_label="start log",
                 link_tooltip="Open the captured start log",
@@ -135,7 +135,7 @@ class ComfySection(Gtk.Box):
         elif snap.running and busy:
             self._status_extra.append(queue_dots(snap.queue_depth))
 
-        set_icon(self._power, "media-playback-start-symbolic" if stopped else "media-playback-stop-symbolic")
+        set_icon(self._power, "perch-start-symbolic" if stopped else "perch-stop-symbolic")
         self._power.set_tooltip_text("Start ComfyUI" if stopped else "Stop ComfyUI")
         self._enabled["power"] = True
         self._stopped = stopped
@@ -207,4 +207,4 @@ class ComfySection(Gtk.Box):
     def _toggle(self) -> None:
         reveal = not self._revealer.get_reveal_child()
         self._revealer.set_reveal_child(reveal)
-        set_icon(self._expand, "pan-up-symbolic" if reveal else "pan-down-symbolic")
+        set_icon(self._expand, "perch-collapse-symbolic" if reveal else "perch-expand-symbolic")
