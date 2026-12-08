@@ -1,12 +1,17 @@
 """The ComfyUI section: light + queue dots, the same power-toggle pattern
 (Start when stopped, Stop when running), restart, cancel (shown only
 while a job runs), free VRAM, open ComfyUI, the collapsed "More"
-expander (last-job line + version), and an in-section amber notice
-for the two states that need explaining: a live-but-broken server and
-a failed panel-initiated start (the notice links to the captured
-log)."""
+expander (render progress while a job runs — the green job bar with
+the thin amber step bar under it and the elapsed line, all live from
+the /ws observer; elapsed alone when the job's progress is private to
+its submitting client — plus last-job line + version), and an
+in-section amber notice for the two states that need explaining: a
+live-but-broken server and a failed panel-initiated start (the notice
+links to the captured log)."""
 
 from __future__ import annotations
+
+import time
 
 from gi.repository import Gtk
 
@@ -76,6 +81,23 @@ class ComfySection(Gtk.Box):
         self._revealer = Gtk.Revealer()
         self._revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
         more = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        # render progress, only while a job runs: the green job bar,
+        # the thin amber step bar under it, then the elapsed line
+        self._progress_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        self._bar_job = Gtk.ProgressBar()
+        self._bar_job.add_css_class("pbar")
+        self._bar_job.set_hexpand(True)
+        self._progress_box.append(self._bar_job)
+        self._bar_steps = Gtk.ProgressBar()
+        self._bar_steps.add_css_class("pbar")
+        self._bar_steps.add_css_class("steps")
+        self._bar_steps.set_hexpand(True)
+        self._progress_box.append(self._bar_steps)
+        self._progress_line = Gtk.Label(label="")
+        self._progress_line.add_css_class("detail")
+        self._progress_line.set_halign(Gtk.Align.START)
+        self._progress_box.append(self._progress_line)
+        more.append(self._progress_box)
         self._last_job = Gtk.Label(label="")
         self._last_job.add_css_class("detail")
         self._last_job.set_halign(Gtk.Align.START)
@@ -149,6 +171,8 @@ class ComfySection(Gtk.Box):
         self._enabled["open_ui"] = not stopped
         set_dimmed(self._open_ui, stopped)
 
+        self._set_progress(snap, busy)
+
         if snap.last_job:
             self._last_job.set_text(f"last job used {snap.last_job}")
             self._last_job.set_visible(True)
@@ -160,6 +184,52 @@ class ComfySection(Gtk.Box):
         # snapshot confirms it landed — the same pulse the button shows
         if self._acks.any_active():
             update_light(self._light, "starting")
+
+    def _set_progress(self, snap: state.ComfySnapshot, busy: bool) -> None:
+        """The expander's progress block. While no job runs there is
+        nothing to say; while one runs the elapsed line always shows
+        (poll truth) and the bars join only when the /ws observer is
+        actually receiving this job's events — private progress
+        (browser-submitted jobs) degrades to elapsed, never a faked
+        bar. Snapshots land at 1 Hz while the panel is open, so the
+        elapsed line ticks with them."""
+        if not busy:
+            self._progress_box.set_visible(False)
+            return
+        self._progress_box.set_visible(True)
+        progress = snap.progress
+        self._bar_job.set_visible(progress is not None)
+        self._bar_steps.set_visible(progress is not None)
+        if progress is not None:
+            self._bar_job.set_fraction(min(progress.fraction, 1.0))
+            self._bar_steps.set_fraction(
+                min(progress.steps_done / progress.steps_total, 1.0)
+                if progress.steps_total else 0.0)
+            steps = f"step {progress.steps_done}/{progress.steps_total}"
+        else:
+            steps = None
+        elapsed = self._elapsed(snap.job_started_ms)
+        if steps is not None and elapsed is not None:
+            self._progress_line.set_text(f"{steps} · {elapsed}")
+        elif steps is not None:
+            self._progress_line.set_text(steps)
+        elif elapsed is not None:
+            self._progress_line.set_text(f"{elapsed} elapsed")
+        else:
+            self._progress_line.set_text("")
+        self._progress_line.set_visible(
+            self._progress_line.get_text() != "")
+
+    @staticmethod
+    def _elapsed(started_ms: int | None) -> str | None:
+        """create_time is the submitter's wall clock — same machine as
+        the panel, so the difference is the honest run time."""
+        if started_ms is None:
+            return None
+        seconds = max(0, int((time.time() * 1000 - started_ms) / 1000))
+        h, rem = divmod(seconds, 3600)
+        m, s = divmod(rem, 60)
+        return (f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}")
 
     def _power_clicked(self) -> None:
         if self._stopped:

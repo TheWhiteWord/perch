@@ -48,16 +48,19 @@ def _models(loaded=(), starting=()):
     )
 
 
-def _comfy(running=True, job=None, depth=0, last="sdxl-base"):
+def _comfy(running=True, job=None, depth=0, last="sdxl-base",
+           started=None, progress=None):
     return state.ComfySnapshot(
         running=running,
         version="0.34.2" if running else None,
         job_id=job,
+        job_started_ms=started,
         queue_depth=depth,
         last_job=last if running else None,
         last_error=None,
         start_log=None,
         pending=None,
+        progress=progress,
     )
 
 
@@ -123,7 +126,10 @@ def _state(name: str) -> state.Snapshot:
                 models=_models(loaded=("qwen-27B-IQ4", "embedding")),
                 version="v279", last_error=None, pending=None,
             ),
-            comfy=_comfy(job="job-7c1e", depth=2),
+            comfy=_comfy(job="job-7c1e", depth=2,
+                         started=int(time.time() * 1000) - 12_000,
+                         progress=state.JobProgress(
+                             fraction=0.62, steps_done=12, steps_total=20)),
         )
     elif name == "comfy-starting":
         snap = state.Snapshot(
@@ -134,9 +140,10 @@ def _state(name: str) -> state.Snapshot:
                 version="v279", last_error=None, pending=None,
             ),
             comfy=state.ComfySnapshot(
-                running=False, version=None, job_id=None, queue_depth=0,
+                running=False, version=None, job_id=None,
+                job_started_ms=None, queue_depth=0,
                 last_job=None, last_error=None, start_log=None,
-                pending=state.Pending.STARTING,
+                pending=state.Pending.STARTING, progress=None,
             ),
         )
     elif name == "comfy-start-failed":
@@ -150,10 +157,11 @@ def _state(name: str) -> state.Snapshot:
                 version="v279", last_error=None, pending=None,
             ),
             comfy=state.ComfySnapshot(
-                running=False, version=None, job_id=None, queue_depth=0,
+                running=False, version=None, job_id=None,
+                job_started_ms=None, queue_depth=0,
                 last_job=None, last_error=None,
                 start_log="~/.local/state/perch/comfyui.log",
-                pending=None,
+                pending=None, progress=None,
             ),
         )
     else:

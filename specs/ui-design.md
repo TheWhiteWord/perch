@@ -28,8 +28,9 @@ handoff that was cut short), so implementers do not have to parse its JS.
    - **ComfyUI:** indicator light + queue dots; the same power-toggle
      pattern (Start when stopped, Stop when running); then restart, cancel
      current job — shown only while a job runs — free VRAM, open ComfyUI;
-     and a collapsed "More" expander (the last-job line + the version
-     line). The section carries an in-section amber notice for the two
+     and a collapsed "More" expander (render progress while a job runs,
+     the last-job line + the version line). The section carries an
+     in-section amber notice for the two
      states that need explaining: a live-but-broken server (HTTP answer
      from something that is not a healthy ComfyUI) and a failed
      panel-initiated start (the notice's link opens the captured start
@@ -39,8 +40,16 @@ handoff that was cut short), so implementers do not have to parse its JS.
      pulsing, idle = neutral, all dimmed when swap is down; click a chip =
      preload or unload intent. The swap version renders as a dim line under
      the chips.
-   - ComfyUI "More": the last-job line, honestly labeled ("last job used X"),
-     plus the ComfyUI version as a dim line.
+   - ComfyUI "More": while a job runs — the render-progress block: a green
+     job bar (sampling work done across the job's samplers) with a thin
+     amber step bar under it (the current sampler's steps, e.g. 12/20) and
+     a dim "step 12/20 · 3:42" line. The bars appear only while the /ws
+     observer actually receives this job's events (client_id-less
+     submissions — comfy-mcp/agents; browser-submitted jobs keep private
+     progress and degrade to the elapsed line alone, never a faked bar);
+     the elapsed line always shows while a job runs. Then the last-job
+     line, honestly labeled ("last job used X"), plus the ComfyUI version
+     as a dim line.
    - Version lives in the detail layer, one click away: it is reference
      info, not state. The open-UI buttons are the single link to each
      server's own log surface — a separate "logs" link would duplicate
@@ -101,6 +110,7 @@ the design — no surface asks for it.
 | Crash line + logs link | `/api/metrics/activity` `error_msg` / `logData` SSE / `/logs` |
 | Model chips (which, loaded/starting) | `/v1/models` inventory + `status.value`; starting state via `/running`/SSE |
 | ComfyUI light + queue dots | `:8188` port / `/system_stats`; `/queue` depth |
+| ComfyUI render progress (More expander) | `/ws` `progress`/`progress_state` broadcast for client_id-less submissions — job bar = summed sampler steps, step bar = current sampler; elapsed from `/api/jobs` `create_time` |
 | Last-job line | `/api/jobs` + `/api/jobs/{id}` workflow — labeled "last used" |
 | Cancel button (while a job runs) | current job id from `/api/jobs` → `POST /api/jobs/{id}/cancel` |
 | Free-VRAM button | `POST /free {"unload_models": true, "free_memory": true}` |

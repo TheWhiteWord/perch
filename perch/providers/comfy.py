@@ -1,9 +1,16 @@
-"""Live ComfyUI adapter — state polling on :8188.
+"""Live ComfyUI adapter — 1 Hz polling on :8188 plus a receive-only
+`/ws` observer for render progress.
 
-No subscription exists, and none is needed: the three tiny endpoints
-poll at ~2 ms/s of one core even at 1 Hz (`docs/comfyui-api.md` →
-Critical unknown 3, measured). Connection refused is the normal
-stopped state, never an error; an HTTP answer that is not 200 is
+The poll owns every state the panel shows; the websocket adds only
+what no endpoint exposes: per-step render progress. ComfyUI addresses
+progress events to the submitting client, so the observer sees them
+only when the submitter sent no client_id (API/MCP submissions —
+source-verified 0.34.2 in `providers/comfy_ws.py`, live-verified in
+`docs/comfyui-api.md`); browser-submitted jobs degrade to elapsed time
+and queue dots, never a faked bar. Polling cost is measured free
+(`docs/comfyui-api.md` → Critical unknown 3): the three tiny endpoints
+poll at ~2 ms/s of one core even at 1 Hz. Connection refused is the
+normal stopped state, never an error; an HTTP answer that is not 200 is
 "running but broken" — a foreign holder on the port or a broken
 server — and the two render differently.
 
@@ -24,6 +31,7 @@ import json
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from typing import Any, Callable
@@ -31,6 +39,7 @@ from typing import Any, Callable
 from gi.repository import GLib
 
 from perch import state
+from perch.providers import comfy_ws
 
 _BASE = "http://127.0.0.1:8188"
 _TIMEOUT_S = 5
@@ -67,21 +76,51 @@ def parse_queue_depth(payload: Any) -> int:
     return len(payload["queue_pending"])
 
 
-def parse_jobs(payload: Any) -> tuple[str | None, str | None]:
-    """→ (current job id — the cancel target, last job id). `in_progress`
-    marks the current one; the newest other row is the last job,
-    whatever its terminal status. List order is not relied on:
-    create_time decides."""
+def parse_jobs(payload: Any) -> tuple[str | None, int | None, str | None]:
+    """→ (current job id — the cancel target, its create_time in epoch
+    ms — the elapsed timer source, last job id). `in_progress` marks
+    the current one; the newest other row is the last job, whatever its
+    terminal status. List order is not relied on: create_time decides."""
     current, last = None, None
     current_t = last_t = -1
+    started: int | None = None
     for job in payload.get("jobs") or []:
         t = job.get("create_time", 0)
         if job.get("status") == "in_progress":
             if t >= current_t:
-                current, current_t = job["id"], t
+                current, current_t, started = job["id"], t, job.get("create_time")
         elif t >= last_t:
             last, last_t = job["id"], t
-    return current, last
+    return current, started, last
+
+
+def parse_progress(payload: Any) -> tuple[str, int, int]:
+    """/ws `progress` event → (prompt_id, value, max) — the current
+    node's step loop (the amber bar). Negative or zero max never
+    happens from the tqdm-style hook (source-verified 0.34.2); a bad
+    shape is a parse error like any other."""
+    return str(payload["prompt_id"]), int(payload["value"]), int(payload["max"])
+
+
+def parse_progress_state(payload: Any) -> tuple[str, float]:
+    """/ws `progress_state` event → (prompt_id, sampling-work
+    fraction). Every started node appears in the event — loaders and
+    decoders at value/max 1.0, samplers at their step count
+    (live-verified 0.34.2: states `running`/`finished`, a finished
+    sampler reports value == max). The job bar divides summed steps by
+    summed step-counts over the step-reporting nodes (`max > 1`)
+    only: ComfyUI caches unchanged prefix nodes, so on a re-render
+    only the sampler re-executes and the event carries nothing else —
+    any node-count denominator would read 14% at 95% done (live
+    2026-12-08). Trivial nodes carry no render time worth showing;
+    a second sampler (hires fix) extends the same fraction."""
+    done = total = 0
+    for n in payload["nodes"].values():
+        max_ = int(n["max"])
+        if max_ > 1:
+            done += int(n["value"])
+            total += max_
+    return str(payload["prompt_id"]), (min(done / total, 1.0) if total else 0.0)
 
 
 def parse_job_checkpoint(payload: Any) -> str | None:
@@ -120,11 +159,17 @@ class ComfyProvider:
         self._running = False
         self._version: str | None = None
         self._job_id: str | None = None
+        self._job_started_ms: int | None = None
         self._queue_depth = 0
         self._last_job: str | None = None
         self._last_job_id: str | None = None  # whose detail was fetched
         self._last_error: str | None = None
         self._card: state.CardReading | None = None
+        # live progress from the /ws observer, keyed by the prompt it
+        # belongs to; the snapshot carries it only while that prompt is
+        # the polled running job (see _emit)
+        self._progress: state.JobProgress | None = None
+        self._progress_pid: str | None = None
         # panel-own knowledge (executor-set, snapshot-borne):
         self._pending: state.Pending | None = None
         self._note: str | None = None  # typed stop feedback
@@ -160,8 +205,14 @@ class ComfyProvider:
 
     def start(self, on_update: Callable[[ComfyReading], None]) -> None:
         self._on_update = on_update
-        thread = threading.Thread(target=self._poll_loop, daemon=True)
-        thread.start()
+        parts = urllib.parse.urlsplit(self._base)
+        host = parts.hostname or "127.0.0.1"
+        port = parts.port or 80
+        for target in (self._poll_loop,
+                       lambda: comfy_ws.observe(host, port, self._on_ws_text,
+                                                self._stop)):
+            thread = threading.Thread(target=target, daemon=True)
+            thread.start()
 
     def stop(self) -> None:
         self._stop.set()
@@ -213,12 +264,13 @@ class ComfyProvider:
 
         version, used_gib, total_gib = parse_system_stats(stats)
         depth = parse_queue_depth(_get_json(self._base, "/queue"))
-        current, last_id = parse_jobs(_get_json(self._base, "/api/jobs"))
+        current, started_ms, last_id = parse_jobs(_get_json(self._base, "/api/jobs"))
         checkpoint = self._checkpoint_for(last_id)
         with self._lock:
             self._running = True
             self._version = version
             self._job_id = current
+            self._job_started_ms = started_ms
             self._queue_depth = depth
             self._last_error = None
             self._card = state.CardReading(
@@ -250,9 +302,47 @@ class ComfyProvider:
         self._running = False
         self._version = None
         self._job_id = None
+        self._job_started_ms = None
         self._queue_depth = 0
         self._last_error = None
         self._card = None
+
+    def _on_ws_text(self, message: str) -> None:
+        """One `/ws` text message → parsed progress fields. Only
+        `progress` (the current node's steps) and `progress_state`
+        (all reporting nodes) carry render progress; the `status`
+        broadcasts duplicate what the poll already reads. Events arrive
+        up to a poll tick before `/api/jobs` shows the job, so they are
+        stored keyed by prompt and gated at emit time, never dropped.
+        A shape surprise is ignored for one message — the next event of
+        the same render replaces it (and the unit tests keep this
+        branch cold)."""
+        try:
+            event = json.loads(message)
+            kind = event.get("type")
+            if kind == "progress":
+                pid, value, max_ = parse_progress(event["data"])
+                with self._lock:
+                    fraction = (self._progress.fraction
+                                if self._progress_pid == pid else 0.0)
+                    self._progress = state.JobProgress(
+                        fraction=fraction, steps_done=value, steps_total=max_)
+                    self._progress_pid = pid
+            elif kind == "progress_state":
+                pid, fraction = parse_progress_state(event["data"])
+                with self._lock:
+                    steps_done, steps_total = (
+                        (self._progress.steps_done, self._progress.steps_total)
+                        if self._progress_pid == pid else (0, 0))
+                    self._progress = state.JobProgress(
+                        fraction=fraction,
+                        steps_done=steps_done, steps_total=steps_total)
+                    self._progress_pid = pid
+            else:
+                return
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+            return
+        self._emit()
 
     def _settle_panel_state(self) -> None:
         """Panel-own feedback settles against the observed state, under
@@ -274,12 +364,19 @@ class ComfyProvider:
                 running=self._running,
                 version=self._version,
                 job_id=self._job_id,
+                job_started_ms=self._job_started_ms,
                 queue_depth=self._queue_depth,
                 last_job=self._last_job,
                 # the typed stop feedback outranks the poll's own error
                 last_error=self._note or self._last_error,
                 start_log=self._start_log,
                 pending=self._pending,
+                # progress shows only for the polled running job —
+                # events for any other prompt (a stale render, a
+                # foreign submission) never reach the UI
+                progress=(self._progress
+                          if self._running and self._progress_pid == self._job_id
+                          else None),
             )
             card = self._card
         cb = self._on_update

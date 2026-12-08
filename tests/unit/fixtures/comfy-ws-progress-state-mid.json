@@ -1,0 +1,58 @@
+{
+ "type": "progress_state",
+ "data": {
+  "prompt_id": "55a78704-ac01-4f48-93e4-89b50f7548c6",
+  "nodes": {
+   "4": {
+    "value": 1.0,
+    "max": 1.0,
+    "state": "finished",
+    "node_id": "4",
+    "prompt_id": "55a78704-ac01-4f48-93e4-89b50f7548c6",
+    "display_node_id": "4",
+    "parent_node_id": null,
+    "real_node_id": "4"
+   },
+   "5": {
+    "value": 1.0,
+    "max": 1.0,
+    "state": "finished",
+    "node_id": "5",
+    "prompt_id": "55a78704-ac01-4f48-93e4-89b50f7548c6",
+    "display_node_id": "5",
+    "parent_node_id": null,
+    "real_node_id": "5"
+   },
+   "7": {
+    "value": 1.0,
+    "max": 1.0,
+    "state": "finished",
+    "node_id": "7",
+    "prompt_id": "55a78704-ac01-4f48-93e4-89b50f7548c6",
+    "display_node_id": "7",
+    "parent_node_id": null,
+    "real_node_id": "7"
+   },
+   "6": {
+    "value": 1.0,
+    "max": 1.0,
+    "state": "finished",
+    "node_id": "6",
+    "prompt_id": "55a78704-ac01-4f48-93e4-89b50f7548c6",
+    "display_node_id": "6",
+    "parent_node_id": null,
+    "real_node_id": "6"
+   },
+   "3": {
+    "value": 2,
+    "max": 4,
+    "state": "running",
+    "node_id": "3",
+    "prompt_id": "55a78704-ac01-4f48-93e4-89b50f7548c6",
+    "display_node_id": "3",
+    "parent_node_id": null,
+    "real_node_id": "3"
+   }
+  }
+ }
+}

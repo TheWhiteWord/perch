@@ -38,13 +38,19 @@ panel's start button will spawn it, stopped with `comfy stop --port 8188`. GPU w
    the log ends at the last prompt execution. A panel cannot show "why is it down" from
    ComfyUI's own output; there is also no `/health` route (source-verified). Liveness =
    port check or `GET /system_stats` (both flip within ~8 ms of each other).
-5. **WS progress is private; broadcasts are queue-only.** A passive `/ws` observer (perch's
-   only possible role — perch never submits prompts) receives only `status` broadcasts
+5. **WS progress is private; broadcasts are queue-only — for client'd
+   submissions.** A passive `/ws` observer (perch's only possible role —
+   perch never submits prompts) receives only `status` broadcasts
    (`queue_remaining`); `progress_state` and preview images are addressed to the *submitting*
    client's socket (`comfy_execution/progress.py` passes `server_instance.client_id`).
    Observed live: a full 1-step render produced 4 `status` events and zero progress events
-   on the observer socket. **Polling is sufficient; the WS adds only a free "queue changed"
-   nudge.**
+   on the observer socket. **Amended live 2026-12-08:** `execution.py` sets
+   `server.client_id = None` when the submission carried no `client_id` — and a
+   `None` sid in `server.send_json` *broadcasts to every socket*. A
+   `POST /prompt` without `client_id` (comfy-mcp, curl, scripts — the panel's
+   actual job source) delivered `progress` and `progress_state` to the observer
+   live (§ Progress). Browser-submitted jobs keep private progress; the panel
+   degrades to elapsed + dots, never a faked bar.
 6. **Scope deviations (recorded, deliberate):** the brief's OOM-guard pre/post and
    manual-`/free` rows were **not re-tested** in the 2026-12-06 survey — the brief marks
    `POST /free` and OOM coordination out of scope; the pre-guard questions were already
@@ -204,8 +210,48 @@ not state. **Panel verdict: noise.** Same for `/settings` (10.5 KB of UI palette
 Connect (with or without `clientId`) → immediate `status` broadcast:
 `{"type":"status","data":{"status":{"exec_info":{"queue_remaining":0}},"sid":…}}`.
 During a full render on another client's prompt: **only `status` broadcasts**
-(queue_remaining 0→1→0). Progress/node events go to the submitting socket only.
-**Panel verdict: optional nudge only; polling is sufficient** (see costs below).
+(queueRemaining 0→1→0). Progress/node events go to the submitting socket only.
+**Panel verdict: optional nudge only; polling is sufficient** (see costs below)
+— *for state*. For render progress the WS is the only source (§ below).
+
+### Progress — `/ws` events (live 2026-12-08)
+
+Perch's observer connects without `clientId` and receives the two progress
+events **iff the job was submitted without a `client_id`** (finding 5
+amendment; every capture below is a live event from the production
+0.34.2 instance, `POST /prompt` without `client_id`,
+observer socket):
+
+```
+{"type":"progress","data":{"value":2,"max":4,
+  "prompt_id":"55a78704-…","node":"3"}}                    # per step of the running node
+
+{"type":"progress_state","data":{"prompt_id":"55a78704-…","nodes":{
+  "4":{"value":1.0,"max":1.0,"state":"finished",…},        # every started node,
+  "5":{"value":1.0,"max":1.0,"state":"finished",…},        # loaders/decoders at max 1.0
+  "3":{"value":2,"max":4,"state":"running",…}}}}           # samplers at their step count
+```
+
+- States seen: `running`, `finished`; a finished sampler reports `value == max`.
+  A full 4-step render: 4 `progress` + 18 `progress_state` + 4 `status` events.
+- **The node set grows as the graph executes** (each node appears when it
+  starts), and **cached nodes never appear at all**: on a re-render with an
+  unchanged prefix only the sampler executes, and the event carries nothing
+  else. Verified live: a 10-step re-render over a 7-node cached workflow
+  broadcast exactly one node — the sampler — for the whole run.
+- Preview images broadcast as large binary frames when the submitter is
+  client-less too; an observer that ignores binary frames pays nothing.
+
+**Bar math (decided from the above, live-checked):** the job-level green bar
+is `Σ value / Σ max` over *step-reporting nodes only* (`max > 1`) — combined
+sampler progress, monotonic within a job (a second sampler extends the same
+fraction), 1.0 when sampling is done, correct under caching. Node-count
+denominators are rejected: the workflow's node count read 14% at 95% done on
+a cached re-render (live), and the event's own growing node count runs the
+bar backwards at every node start. The amber bar is the running node's
+`value/max` straight from `progress`. Elapsed time is poll truth:
+`/api/jobs`' `in_progress` row carries `create_time` (epoch ms) from submit
+to completion.
 
 ### Error shape
 Unknown path → `404`, empty body (no JSON error envelope — unlike llama-swap's typed errors).
@@ -262,8 +308,10 @@ Polling is free; no subscription is needed on cost grounds.
 - **Why it stopped or died** — SIGTERM leaves no log trace (verified); no `/health`, no
   crash surface. The panel can show running/not-running, not reasons. The captured start log
   is the only diagnostic perch will ever hold.
-- **Progress for other clients' jobs** — WS progress is addressed to the submitting client;
-  an observer panel sees queue depth only (and can read `/api/jobs` for per-job state).
+- **Progress for client'd jobs** — WS progress is addressed to the submitting
+  client; an observer panel sees queue depth only (and can read `/api/jobs`
+  for per-job state) *when the submitter identified itself*. Client-less
+  submissions broadcast progress to every socket (§ Progress, live 2026-12-08).
 - **"Starting" vs "ready"** — unlike swap's `state:"starting"`, ComfyUI presents no
   intermediate state: the port simply is not listening until the server is up (~9–12 s
   blank window). The panel should show "starting…" by its own spawn knowledge, which is

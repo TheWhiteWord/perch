@@ -69,15 +69,36 @@ class SwapSnapshot:
 
 
 @dataclass(frozen=True)
+class JobProgress:
+    """Live render progress for the running job — the two-layer bar.
+
+    `fraction` is the job-level reading: sampling work done across
+    every step-reporting node (value/max summed over samplers — a
+    second sampler extends the same fraction), so the green bar climbs
+    monotonically to 1.0 as the render's expensive work completes.
+    `steps_*` are the current node's loop, the thin amber bar. Both
+    are None-free by construction: the provider only emits a
+    JobProgress while /ws events for the running job's prompt_id are
+    arriving, so a browser-submitted job (private progress) shows
+    none of this."""
+
+    fraction: float  # 0..1
+    steps_done: int
+    steps_total: int
+
+
+@dataclass(frozen=True)
 class ComfySnapshot:
     running: bool
     version: str | None  # from /system_stats comfyui_version, when up
     job_id: str | None  # current running job — the cancel target
+    job_started_ms: int | None  # the running job's create_time (epoch ms)
     queue_depth: int  # pending queue — the depth dots
     last_job: str | None  # checkpoint of the last job — "last job used X"
     last_error: str | None  # live-but-broken: HTTP errors from a running server
     start_log: str | None  # captured log of a failed panel-initiated start
     pending: Pending | None
+    progress: JobProgress | None  # while step events for the job reach the /ws observer
 
 
 @dataclass(frozen=True)

@@ -23,7 +23,6 @@ the file.
 | `inference/oom-guard.md` | Decided generation-script VRAM guard — unimplemented, one measurement pending |
 | `inference/hermes-effort-400.md` | Hermes effort selector can produce 400s on Qwen — narrow or accept? |
 | `inference/pause-config-reload.md` | Does swap's paused state survive a config reload? |
-| `ui/comfy-job-progress.md` | Running comfy jobs show no progress — dots only; want percentage/elapsed? |
 
 ## Not tracked (revisit only if circumstances change)
 

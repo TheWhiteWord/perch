@@ -1,0 +1,9 @@
+{
+ "type": "progress",
+ "data": {
+  "value": 2,
+  "max": 4,
+  "prompt_id": "55a78704-ac01-4f48-93e4-89b50f7548c6",
+  "node": "3"
+ }
+}
