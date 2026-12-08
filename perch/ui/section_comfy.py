@@ -167,12 +167,25 @@ class ComfySection(Gtk.Box):
         # as air between the plain dots
         self._queue_flow.set_homogeneous(False)
         self._queue_flow.set_selection_mode(Gtk.SelectionMode.NONE)
-        self._queue_flow.set_min_children_per_line(1)
+        # the FlowBox's minimum width must fit a realistic batch on
+        # one line: GTK measures the window's minimum height at the
+        # content's MINIMUM width, where a min-of-1 lets every dot
+        # stack into a column — the batch's height inflating the
+        # window's floor ~48px above its content, so every shrink
+        # undershot and popped back up. Fifteen dots ≈ 220px, well
+        # inside the panel; a deeper queue still wraps at real width.
+        self._queue_flow.set_min_children_per_line(15)
         # rows wrap at the bars' width — a deep queue never widens
         # the window, it takes another line of dots
         self._queue_flow.set_max_children_per_line(30)
         self._queue_flow.set_row_spacing(1)
         self._queue_flow.set_column_spacing(1)
+        # the window's minimum height is measured at the panel's
+        # MINIMUM width, where a FlowBox stacks its children into a
+        # column — 7 dots tall here, inflating the window's floor 48px
+        # above its content so every shrink undershot and popped back.
+        # One dot row is the floor: real wrapping still grows.
+        self._queue_flow.set_size_request(-1, _RING_PX)
         self._queue_box.append(self._queue_flow)
         self._queue_box.set_visible(False)
         self._queue_box.set_margin_end(10)
