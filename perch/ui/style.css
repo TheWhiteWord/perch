@@ -8,11 +8,15 @@ window.background {
 }
 
 .panel {
-  padding: 12px;
+  padding: 12px 0 12px 12px;
   border-radius: 14px;
   background-color: alpha(@window_bg_color, 0.85);
   border: 1px solid alpha(@window_fg_color, 0.1);
 }
+
+/* the card's END padding is zero: the comfy records scrollbar rides the
+   card's edge (the light-to-dark line), and every section restores its
+   own 12px end inset in code — see panel.py and section_comfy.py */
 
 /* the shell's close button (no titlebar) */
 .panel-close {
@@ -91,10 +95,13 @@ confirms it landed (or its honest timeout) */
 }
 
 /* sections */
+/* sections are rounded sub-cards. Like the panel card, the END padding
+   is zero so the comfy records scroll can ride the card's edge; each
+   section's children keep their own end inset in code */
 .sec {
   background-color: alpha(@window_fg_color, 0.05);
   border-radius: 10px;
-  padding: 10px;
+  padding: 10px 0 10px 10px;
 }
 
 /* banners */
@@ -193,15 +200,25 @@ state — green completed, red failed/cancelled */
   color: @error_color;
 }
 
-/* the records list scrollbar: a slim rail in the gutter — content
-rows stop short of it (margin-end), so it can never cover an X */
+/* the records list scrollbar: a slim rail riding the card's edge.
+   The slider is pinned to 3px in every interaction state — GTK's
+   overlay scrollbar restyles it between idle, hover and drag, which
+   reads as the rail shifting toward the X buttons */
 .records-scroll scrollbar {
   background-color: transparent;
 }
-.records-scroll scrollbar slider {
+.records-scroll scrollbar trough {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+.records-scroll scrollbar slider,
+.records-scroll scrollbar:hover slider,
+.records-scroll scrollbar:hover:active slider {
   min-width: 3px;
   border-radius: 2px;
-  background-color: alpha(@window_fg_color, 0.3);
+  background-color: alpha(#ffffff, 0.3);
 }
 
 /* ring center reading */

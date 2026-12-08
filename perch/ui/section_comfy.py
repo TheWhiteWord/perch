@@ -41,7 +41,11 @@ class ComfySection(Gtk.Box):
         self._enabled = {"power": True, "restart": False, "cancel": False,
                          "free": False, "open_ui": False, "start_log": False}
 
+        # the card and the section box have no end padding (.panel,
+        # .sec) so the records scroll can ride the card's edge; every
+        # other child keeps the card's content inset
         row = Gtk.Box(spacing=8)  # same rhythm as swap: the button columns align
+        row.set_margin_end(22)
         section_icon = Gtk.Image.new_from_icon_name(_SECTION_ICON)
         section_icon.set_pixel_size(18)
         row.append(section_icon)
@@ -83,6 +87,7 @@ class ComfySection(Gtk.Box):
         # never blanks the other): a live-but-broken server, or a failed
         # panel-initiated start whose captured log holds the why
         self._notice = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self._notice.set_margin_end(22)
         self.append(self._notice)
 
         # the "More" expander: the honest last-job line plus the version
@@ -93,6 +98,7 @@ class ComfySection(Gtk.Box):
         # render progress, only while a job runs: the green job bar,
         # the thin amber step bar under it, then the elapsed line
         self._progress_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        self._progress_box.set_margin_end(22)
         self._bar_job = Gtk.ProgressBar()
         self._bar_job.add_css_class("pbar")
         self._bar_job.set_hexpand(True)
@@ -115,6 +121,7 @@ class ComfySection(Gtk.Box):
         self._last_snap = None
         records_area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         header = Gtk.Box(spacing=8)
+        header.set_margin_end(12)
         title = Gtk.Label(label="recent renders")
         title.add_css_class("detail")
         title.set_halign(Gtk.Align.START)
@@ -136,10 +143,10 @@ class ComfySection(Gtk.Box):
         # five records fit before the list starts to scroll
         self._records_scroll.set_max_content_height(272)
         self._records_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        # keep every row's X clear of the scrollbar — the gutter owns
-        # the right edge, the same margin language as the panel-close
-        # button that overlays the card
-        self._records_box.set_margin_end(10)
+        # the records scroll is the one child that rides the panel
+        # card's edge; the scrollbar overlays the rows, so they keep a
+        # 12px end gutter for the X buttons
+        self._records_box.set_margin_end(12)
         self._records_scroll.set_child(self._records_box)
         records_area.append(self._records_scroll)
         more.append(records_area)
@@ -147,6 +154,7 @@ class ComfySection(Gtk.Box):
         self._version = Gtk.Label(label="ComfyUI")
         self._version.add_css_class("detail")
         self._version.set_halign(Gtk.Align.START)
+        self._version.set_margin_end(22)
         more.append(self._version)
         self._revealer.set_child(more)
         self.append(self._revealer)
