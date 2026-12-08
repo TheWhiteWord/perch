@@ -97,6 +97,8 @@ class PerchApp(Adw.Application):
         self._panel = None
         self._size_watch = 0
         self._natural_seen = None
+        self._nudged = False
+        self._window_anim = None
         self._window = None
         self._tray = None
 
@@ -300,14 +302,22 @@ class PerchApp(Adw.Application):
         window, panel = self._window, self._panel
         if window is None or panel is None or not window.get_visible():
             return
+        # any content change invalidates a shrink in flight
+        self._cancel_window_anim()
         width = panel.get_width()
         if width <= 1:
             width = -1
         _mi, natural, _, _ = panel.measure(Gtk.Orientation.VERTICAL, width)
-        if natural and natural > panel.get_height() + 1:
+        if (natural and natural > panel.get_height() + 1
+                and natural < panel.get_height() + 80):
+            # growth, pushed live so the content is never clipped by a
+            # lagging window — but a measure spike (records populate
+            # mid-reveal) is not growth: pushing it overshoots the
+            # window and pops it back; the animator lands the move
             window.set_default_size(_WINDOW_WIDTH, natural)
         # the settle watcher runs the shrink half
         self._natural_seen = None
+        self._nudged = False
         if self._size_watch == 0:
             self._size_watch = GLib.timeout_add(40, self._size_settle)
 
@@ -323,19 +333,79 @@ class PerchApp(Adw.Application):
         if not natural:
             self._size_watch = 0
             return GLib.SOURCE_REMOVE
-        if natural > panel.get_height() + 1:
-            # grew since the last look — pushed above already; just
-            # keep watching until it stops
-            self._natural_seen = natural
-            return GLib.SOURCE_CONTINUE
         if natural != self._natural_seen:
-            # shrinking and still cascading — wait for it to settle
+            # the natural height is still moving — wait for it
             self._natural_seen = natural
             return GLib.SOURCE_CONTINUE
-        # settled: one push, and done
-        window.set_default_size(_WINDOW_WIDTH, natural)
+        if (self._nudged is False and natural < panel.get_height() - 2
+                and window.get_height() > natural + 28):
+            # the measure is stable but stale: the squeezed sections
+            # re-measure taller only once an allocation pass runs, so
+            # force one with a 2px shrink — invisible, and the natural
+            # that follows is the true settled height
+            self._nudged = True
+            window.set_default_size(
+                _WINDOW_WIDTH, max(1, window.get_height() - 2))
+            return GLib.SOURCE_CONTINUE
+        # stable: finish the move animated, one small step per WM
+        # application (~110ms each — the WM serialises resize
+        # requests, so pushing faster only coalesces into one big
+        # visible jump, the very stretch this avoids)
         self._size_watch = 0
+        self._animate_window(natural)
         return GLib.SOURCE_REMOVE
+
+    def _animate_window(self, natural: int) -> None:
+        """A size change applied in one big WM step shows the
+        compositor a frame or two of stale content stretched into
+        the new geometry — icons and bars visibly distort. Walking
+        the height over in small steps keeps the compositor within a
+        few pixels at all times. The default size maps one-to-one to
+        the window height (floored by the content's minimum), so the
+        interpolation runs in window heights; the panel's margin
+        (constant) bridges the natural height to the window's."""
+        window, panel = self._window, self._panel
+        chrome = window.get_height() - panel.get_height()
+        start = window.get_height()
+        target = natural + chrome
+        if abs(start - target) <= 4:
+            window.set_default_size(_WINDOW_WIDTH, natural)
+            return
+        # ~2.5ms of animation per pixel: a full expander is ~0.5s,
+        # the WM applies one step per ~110ms — steps stay ~35px
+        duration_us = max(250_000, abs(target - start) * 2_500)
+        t0 = None
+        last_push = None
+
+        def tick(_widget, frame_clock) -> bool:
+            nonlocal t0, last_push
+            now = frame_clock.get_frame_time()
+            if t0 is None:
+                t0 = now
+            if last_push is None or now - last_push >= 33_000:
+                # one visible WM step per compositor frame pair — a
+                # burst of resize requests gets coalesced into a
+                # single jump again
+                last_push = now
+                p = min(1.0, (now - t0) / duration_us)
+                # linear: the WM applies steps at its own ~110ms
+                # cadence — eased motion concentrates the change in
+                # the first applied step, one big visible stretch
+                value = round(start + (target - start) * p)
+                window.set_default_size(
+                    _WINDOW_WIDTH, natural if p >= 1.0 else value)
+                if p >= 1.0:
+                    self._window_anim = None
+                    return GLib.SOURCE_REMOVE
+            return GLib.SOURCE_CONTINUE
+
+        self._cancel_window_anim()
+        self._window_anim = window.add_tick_callback(tick)
+
+    def _cancel_window_anim(self) -> None:
+        if self._window_anim is not None and self._window is not None:
+            self._window.remove_tick_callback(self._window_anim)
+        self._window_anim = None
 
     def _on_intent(self, intent, enabled: bool) -> None:
         note = "" if enabled else " (disabled in this state)"
