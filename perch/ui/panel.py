@@ -48,11 +48,11 @@ class Panel(Gtk.Box):
             self.add_tick_callback(self._tick)
 
     def _tick(self, _widget, _frame_clock) -> bool:
-        if self._on_layout_change is not None:
-            self._on_layout_change()
-        if all(
-            r.get_reveal_child() == r.get_child_revealed() for r in self._revealers()
-        ):
+        revealers = self._revealers()
+        done = all(
+            r.get_reveal_child() == r.get_child_revealed() for r in revealers
+        )
+        if done:
             self._ticking = False
             # the completed transition's measure is only final AFTER
             # this frame's allocation pass; one more push on idle, or
@@ -60,6 +60,16 @@ class Panel(Gtk.Box):
             if self._on_layout_change is not None:
                 GLib.idle_add(self._on_layout_change)
             return GLib.SOURCE_REMOVE
+        # mid-animation: push only while GROWING — growth needs the
+        # nudge every frame (the WM would otherwise stall the window
+        # short). While collapsing, GTK follows the shrinking content
+        # by itself, and a per-frame push here carries a stale
+        # mid-animation measure that undershoots the final height —
+        # the window acks it after the animation ends and jumps back
+        # up (the end-of-collapse shake)
+        if any(r.get_reveal_child() for r in revealers):
+            if self._on_layout_change is not None:
+                self._on_layout_change()
         return GLib.SOURCE_CONTINUE
 
     def _revealers(self):
