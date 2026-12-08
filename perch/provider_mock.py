@@ -182,6 +182,13 @@ def _state(name: str) -> state.Snapshot:
                 _record("job-7c1b", "completed", duration_s=84),
                 _record("job-7c1a", "completed", duration_s=91, steps=(8, 8)),
                 _record("job-7c19", "completed", duration_s=102),
+                # extra filler rows so the list overflows and the
+                # scrollbar is visible in dev
+                _record("job-7c18", "completed", duration_s=113, steps=(20, 20)),
+                _record("job-7c17", "cancelled", fraction=0.3,
+                        steps=(6, 20), duration_s=14),
+                _record("job-7c16", "completed", duration_s=88),
+                _record("job-7c15", "completed", duration_s=97, steps=(10, 10)),
             )),
         )
     elif name == "comfy-start-failed":
