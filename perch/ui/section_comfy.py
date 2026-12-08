@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import time
 
-from gi.repository import Gtk, Pango
+from gi.repository import GLib, Gtk, Pango
 
 from perch import intents, state
 from perch.ui.banners import banner
@@ -122,14 +122,20 @@ class ComfySection(Gtk.Box):
         # list itself is never panel-owned
         self._dismissed = set()
         self._last_snap = None
+        # whole-entry paging: every record row is the same height, and
+        # the viewport is exactly five pitches tall, so no entry is
+        # ever half-visible; the wheel steps one entry per notch and
+        # rail drags snap to the nearest full entry when they settle
+        self._rec_pitch = 50
+        self._rec_snap_id = None
         records_area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self._records_scroll = Gtk.ScrolledWindow()
         self._records_scroll.add_css_class("records-scroll")
         self._records_scroll.set_policy(
             Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         self._records_scroll.set_propagate_natural_height(True)
-        # five records fit before the list starts to scroll
-        self._records_scroll.set_max_content_height(272)
+        # five whole records fit before the list starts to scroll
+        self._records_scroll.set_max_content_height(5 * self._rec_pitch)
         self._records_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         # the records scroll is the one child that rides the panel
         # card's edge; the scrollbar overlays the rows, so they keep a
@@ -137,6 +143,15 @@ class ComfySection(Gtk.Box):
         self._records_box.set_margin_end(12)
         self._records_scroll.set_child(self._records_box)
         records_area.append(self._records_scroll)
+        wheel = Gtk.EventControllerScroll.new(
+            Gtk.EventControllerScrollFlags.DISCRETE)
+        # capture on the parent: the wheel is stepped before the
+        # scrolled window's own smooth handling can split an entry
+        wheel.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        wheel.connect("scroll", self._records_wheel)
+        records_area.add_controller(wheel)
+        self._records_scroll.get_vadjustment().connect(
+            "value-changed", self._records_moved)
         more.append(records_area)
         self._records_area = records_area
         # the bottom line: the version at the left, the clear-records
@@ -346,12 +361,14 @@ class ComfySection(Gtk.Box):
             # the steps it died at) surfaces on hover
             word = Gtk.Label(label=rec.status)
             word.add_css_class("rec-err")
+            word.add_css_class("rec-line")
             word.set_halign(Gtk.Align.START)
             row.set_tooltip_text(rec.error or joined or rec.status)
             row.append(word)
             return row
 
         line = Gtk.Box(spacing=4)
+        line.add_css_class("rec-line")
         if rec.output is not None:
             # the section's own picture icon, small: the render's
             # saved output, one click from the default viewer
@@ -380,6 +397,31 @@ class ComfySection(Gtk.Box):
     def _dismiss(self, job_id: str) -> None:
         self._dismissed.add(job_id)
         self._render_records()
+
+    def _records_wheel(self, ctrl, dx: float, dy: float) -> bool:
+        """One wheel notch = one whole record, never a partial view:
+        the value lands on the entry grid by construction."""
+        adj = self._records_scroll.get_vadjustment()
+        step = self._rec_pitch * (dy if abs(dy) >= abs(dx) else -dx)
+        self._rec_set(adj, adj.get_value() + step)
+        return True  # stop: the scrolled window's smooth wheel never runs
+
+    def _records_moved(self, adj) -> None:
+        """A rail drag (or any outside nudge) lands wherever it lands;
+        when it settles, the view snaps to the nearest full entry."""
+        if self._rec_snap_id is not None:
+            GLib.Source.remove(self._rec_snap_id)
+        self._rec_snap_id = GLib.timeout_add(120, self._records_snap, adj)
+
+    def _records_snap(self, adj) -> bool:
+        self._rec_snap_id = None
+        self._rec_set(adj, round(adj.get_value() / self._rec_pitch)
+                      * self._rec_pitch)
+        return GLib.SOURCE_REMOVE
+
+    def _rec_set(self, adj, value: float) -> None:
+        upper = max(adj.get_upper() - adj.get_page_size(), 0.0)
+        adj.set_value(min(max(value, 0.0), upper))
 
     def _clear_clicked(self) -> None:
         snap = self._last_snap

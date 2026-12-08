@@ -245,6 +245,11 @@ at the fraction a cancel actually reached */
   border-radius: 8px;
   padding: 4px 10px;
 }
+/* the row's text line, whatever the outcome: a fixed height keeps
+   every entry the same size, so the list pages on whole entries */
+.rec-line {
+  min-height: 16px;
+}
 
 /* the records list scrollbar: a slim rail riding the card's edge.
    The slider is pinned to 3px in every interaction state — GTK's
