@@ -111,6 +111,10 @@ class SwapSection(Gtk.Box):
         self._chips.update(snap.models, enabled=not down)
         self._version.set_text(f"llama-swap {snap.version}" if snap.version else "llama-swap")
         self._acks.settle(snap)
+        # an in-flight action pulses the section light amber until a
+        # snapshot confirms it landed — the same pulse the button shows
+        if self._acks.any_active():
+            update_light(self._light, "starting")
 
     def _power_clicked(self) -> None:
         if self._down:
@@ -144,6 +148,7 @@ class SwapSection(Gtk.Box):
         enabled = self._enabled.get(name, False)
         if enabled:
             self._acks.add(btn, condition)
+            update_light(self._light, "starting")
         self._on_intent(intent, enabled)
 
     def _toggle_models(self) -> None:

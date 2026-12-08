@@ -127,15 +127,11 @@ class ComfySection(Gtk.Box):
         else:
             self._enabled["start_log"] = False
 
-        # queue dots while a job runs; "starting…" only for a start the
-        # panel itself initiated
+        # queue dots while a job runs; a panel-initiated start shows
+        # nothing extra — the amber starting light carries the window
         for child in self._children(self._status_extra):
             self._status_extra.remove(child)
-        if snap.pending is state.Pending.STARTING:
-            label = Gtk.Label(label="starting…")
-            label.add_css_class("detail")
-            self._status_extra.append(label)
-        elif snap.running and busy:
+        if snap.running and busy:
             self._status_extra.append(queue_dots(snap.queue_depth))
 
         set_icon(self._power, "perch-start-symbolic" if stopped else "perch-stop-symbolic")
@@ -160,6 +156,10 @@ class ComfySection(Gtk.Box):
             self._last_job.set_visible(False)
         self._version.set_text(f"ComfyUI {snap.version}" if snap.version else "ComfyUI")
         self._acks.settle(snap)
+        # an in-flight action pulses the section light amber until a
+        # snapshot confirms it landed — the same pulse the button shows
+        if self._acks.any_active():
+            update_light(self._light, "starting")
 
     def _power_clicked(self) -> None:
         if self._stopped:
@@ -198,6 +198,7 @@ class ComfySection(Gtk.Box):
         enabled = self._enabled.get(name, False)
         if enabled:
             self._acks.add(btn, condition, timeout_s)
+            update_light(self._light, "starting")
         self._on_intent(intent, enabled)
 
     @staticmethod

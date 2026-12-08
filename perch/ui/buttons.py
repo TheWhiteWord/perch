@@ -50,6 +50,11 @@ class AckTracker:
     def active(self, btn: Gtk.Button) -> bool:
         return id(btn) in self._acks
 
+    def any_active(self) -> bool:
+        """True while any action is still in flight — the section light
+        pulses amber for the whole window, matching the button."""
+        return bool(self._acks)
+
     def settle(self, snap) -> None:
         now = time.monotonic()
         for key in list(self._acks):
