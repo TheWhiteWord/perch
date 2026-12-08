@@ -96,6 +96,7 @@ class PerchApp(Adw.Application):
         self._start_hidden = start_hidden
         self._panel = None
         self._size_watch = 0
+        self._natural_seen = None
         self._window = None
         self._tray = None
 
@@ -283,45 +284,58 @@ class PerchApp(Adw.Application):
     def _size_to_content(self) -> None:
         """GTK4 windows keep whatever size the WM last confirmed:
         neither shrinking NOR growing is re-requested once a size is
-        acked. During a revealer animation the WM acks a mid-animation
-        height and GTK never asks again — and the panel's own measure
-        spikes while records populate mid-reveal, so the last push can
-        carry a stale value. So: push the natural height now, then keep
-        re-pushing every 150ms until window and content agree — the
-        window always ends at the content's true height."""
+        acked. So the window is actively pushed toward the panel's
+        natural height on every content change — but in one clean
+        step per direction:
+
+        GROWTH is pushed the moment it is seen (here, per frame
+        during a revealer's expansion) — the WM stalls growth
+        otherwise, leaving the window short of its content.
+
+        SHRINKS wait for the natural height to settle first: right
+        after a collapse the panel's measure cascades upward for a
+        few layout passes (the squeezed sections re-measure taller),
+        and pushing each intermediate value walks the window down in
+        visible stages — the end-of-collapse juggle."""
         window, panel = self._window, self._panel
         if window is None or panel is None or not window.get_visible():
             return
-        if self._apply_natural_height():
-            return  # already there — nothing to watch
-        if self._size_watch:
-            GLib.source_remove(self._size_watch)
-        self._size_watch = GLib.timeout_add(150, self._size_settle)
+        width = panel.get_width()
+        if width <= 1:
+            width = -1
+        _mi, natural, _, _ = panel.measure(Gtk.Orientation.VERTICAL, width)
+        if natural and natural > panel.get_height() + 1:
+            window.set_default_size(_WINDOW_WIDTH, natural)
+        # the settle watcher runs the shrink half
+        self._natural_seen = None
+        if self._size_watch == 0:
+            self._size_watch = GLib.timeout_add(40, self._size_settle)
 
     def _size_settle(self) -> bool:
-        window = self._window
-        if window is None or not window.get_visible():
-            self._size_watch = 0
-            return GLib.SOURCE_REMOVE
-        if self._apply_natural_height():
-            self._size_watch = 0
-            return GLib.SOURCE_REMOVE
-        return GLib.SOURCE_CONTINUE
-
-    def _apply_natural_height(self) -> bool:
-        """One push of the window's default size toward the panel's
-        natural height; True when they already agree."""
         window, panel = self._window, self._panel
+        if window is None or panel is None or not window.get_visible():
+            self._size_watch = 0
+            return GLib.SOURCE_REMOVE
         width = panel.get_width()
         if width <= 1:
             width = -1
         _mi, natural, _, _ = panel.measure(Gtk.Orientation.VERTICAL, width)
         if not natural:
-            return True  # nothing measurable yet — nothing to push
-        if abs(window.get_height() - natural) > 1:
-            window.set_default_size(_WINDOW_WIDTH, natural)
-            return False
-        return True
+            self._size_watch = 0
+            return GLib.SOURCE_REMOVE
+        if natural > panel.get_height() + 1:
+            # grew since the last look — pushed above already; just
+            # keep watching until it stops
+            self._natural_seen = natural
+            return GLib.SOURCE_CONTINUE
+        if natural != self._natural_seen:
+            # shrinking and still cascading — wait for it to settle
+            self._natural_seen = natural
+            return GLib.SOURCE_CONTINUE
+        # settled: one push, and done
+        window.set_default_size(_WINDOW_WIDTH, natural)
+        self._size_watch = 0
+        return GLib.SOURCE_REMOVE
 
     def _on_intent(self, intent, enabled: bool) -> None:
         note = "" if enabled else " (disabled in this state)"
