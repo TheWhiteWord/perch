@@ -9,7 +9,7 @@ never the only way to do anything.
 ![perch — panel](assets/screenshots/panel.png)
 ![perch — model inventory](assets/screenshots/panel-models.png)
 
-*(GNOME X11; the tray ring shows total VRAM, the panel shows the rest.)*
+*(the tray ring shows total VRAM, the panel shows the rest.)*
 
 ## What it shows and does
 
@@ -36,8 +36,9 @@ a supervisor. It has no opinion about what should be running — it shows what
 
 ## Requirements
 
-Linux with a GTK4-capable desktop (GNOME — X11 or Wayland — or COSMIC) and
-the system Python 3 with PyGObject:
+Linux with a GTK4-capable desktop — GNOME on Wayland (the supported
+default), GNOME on X11, or COSMIC — and the system Python 3 with
+PyGObject:
 
 ```
 sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1.0 gnome-shell-extension-appindicator
@@ -45,6 +46,12 @@ sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1.0 gnome
 
 (the last package is the GNOME tray host; COSMIC has one built in). No pip,
 no venv — perch runs on the system Python and needs nothing from PyPI.
+
+Wayland is where perch is verified: window resizes are size-latched (no
+flicker when the panel grows or shrinks) and the compositor places the
+panel. On X11 everything works, with two platform caveats: every window
+resize shows a brief stretch of the previous frame (X11 compositor
+physics), and each open claims a fixed top-right spot instead.
 
 On the machine itself you need the things perch observes: **llama-swap**
 (default `:8080`) and/or **ComfyUI** (default `:8188`). perch is useful with
@@ -97,9 +104,10 @@ From the repo root, system Python:
 ```
 
 Or just launch **perch** from the app grid / tray after `make install`.
-Double-click the tray ring to summon the panel, drag it wherever you like
-(each open starts at the default spot, top-right), right-click the tray
-icon to quit.
+Double-click the tray ring to summon the panel, drag it wherever you like,
+right-click the tray icon to quit. Where it opens is the session's call:
+on Wayland the compositor places the window; on X11 each open starts at
+the default spot, top-right.
 
 Closing the panel changes nothing about what is running — the app keeps
 observing from the tray.

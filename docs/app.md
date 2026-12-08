@@ -96,7 +96,12 @@ not shown; a floating close X sits top-right inside the card. The window's
 height follows the panel's content — banners and expanders grow it, and
 `app.py` sizes it back down when content needs less, in step with the
 expander animations (GTK4 windows keep the size the WM confirmed: growing
-is automatic, shrinking is not). The shell opens under the top bar at the
+is automatic, shrinking is not). **Wayland (the supported default)**:
+a client cannot position a regular toplevel, so the compositor places
+the window — and resizes are size-latched: the new size applies exactly
+with the new frame, so expander toggles resize the window without
+distortion (verified live, GNOME 46 Wayland). **X11**: the shell claims
+its own spot — it opens under the top bar at the
 right edge of the primary monitor, next to the tray icon that summons it.
 The position is claimed before the first map — a realize hook moves the
 X window and marks it `USPosition` in `WM_NORMAL_HINTS`, which tells the
@@ -105,13 +110,17 @@ placement and the panel first appears in place. A ~100 ms retry loop
 re-issues the move for ~1.5 s after every present as the safety net
 (the WM can reposition despite the claim, and the width settles only
 after the first layout; GNOME's WM also ignores the spec positioning
-message; on Wayland the compositor decides). **Dragging**: grab any
+message). X11 window resizes show one or two distorted frames — the
+compositor stretches the previous frame until the new one is painted;
+inherent to X11 resizing, not app logic (three resize strategies
+measured identically). **Dragging** (both display servers): grab any
 non-button part of the card and move it — a `Gtk.GestureDrag` on the
 panel starts the WM's own interactive move (`Gdk.Toplevel.begin_move`,
 so the drag itself is native and smooth), and it cancels the
 positioning retries so the window is not yanked back mid-drag. The
-position is per-open only: nothing persists it, and every reopen
-claims the default top-right again.
+position is per-open only: nothing persists it — on X11 every reopen
+claims the default top-right again, on Wayland the compositor places
+it again.
 Closing
 the panel hides it — the app keeps running from the tray; the tray's
 right-click menu quits it (perch only — services keep running).
@@ -143,6 +152,11 @@ skipped, and it runs no timer of its own.
   without it (`docs/stack-and-deps.md` → Top bar).
 - No watcher on the bus → logged once, the panel still works;
   registration retries when the watcher appears.
+- Verified on both display servers (GNOME 46, appindicator v58): X11
+  (icon render, tooltip, double-click Activate, all verified live) and
+  Wayland (live session 2026-12-07: the host accepts and renders the
+  perch item — `RegisteredStatusNotifierItems` lists it; the SNI path
+  is display-server agnostic, pure D-Bus).
 - The app outlives its window (hide-on-close + `hold()`); the quit
   menu and SIGTERM are the stop paths. Quit tears down nothing but
   perch itself — provider threads are daemons, the D-Bus registrations

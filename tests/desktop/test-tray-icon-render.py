@@ -15,8 +15,10 @@ Verified on GNOME 46 X11 + appindicators v58 (2026-12-07):
   - middle-click -> SECONDARY_ACTIVATE (source-verified, not exercised)
   - the Menu property MUST exist or the extension drops the item silently
 
-Not yet run in: COSMIC (Wayland) session, GNOME Wayland session — re-run there
-before finalizing the tray interaction spec.
+Not yet run in: COSMIC (Wayland) session — re-run there
+before finalizing the tray interaction spec. GNOME Wayland is settled
+(2026-12-07, live session: host accepts and renders the perch item;
+the SNI path is display-server agnostic).
 
 No SNI host present (watcher missing) -> prints WATCHER_MISSING and keeps retrying.
 """

@@ -17,7 +17,6 @@ the file.
 | File | One line |
 |---|---|
 | `desktop/tray-cosmic.md` | COSMIC session: does the tray icon render, and which click activates? |
-| `desktop/tray-gnome-wayland.md` | GNOME Wayland: one render check pending |
 | `desktop/autostart-cosmic.md` | Does `cosmic-session` honor XDG autostart? |
 | `inference/swap-config-dead-keys.md` | Production config carries dead listen keys (v279) |
 | `inference/oom-guard.md` | Decided generation-script VRAM guard — unimplemented, one measurement pending |
