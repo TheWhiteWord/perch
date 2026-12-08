@@ -9,7 +9,7 @@ the captured log).
 The main panel always shows the render bars — grey while idle or
 stopped, the green job bar with the thin amber step bar under it while
 a job generates (elapsed alone in the line when the job's progress is
-private to its submitting client; the bars stay honestly grey). Above
+private to its submitting client; the bars stay honestly grey). Under
 them, while a batch waits, the queue box: one dot per batch entry in
 submission order — the running job ringed, finished dots settled to
 green or red until the batch drains — wrapping to another row instead
@@ -98,27 +98,11 @@ class ComfySection(Gtk.Box):
         row.append(self._expand)
         self.append(row)
 
-        # the live block, in the main panel — always present: the queue
-        # box (only when a batch waits) over the two bars, grey when
-        # nothing renders, green over amber while a job runs
-        self._queue_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        self._queue_box.add_css_class("queue-box")
-        self._queue_flow = Gtk.FlowBox()
-        # not homogeneous: every dot takes its natural width — a
-        # homogeneous cell is as wide as the ringed child, which reads
-        # as air between the plain dots
-        self._queue_flow.set_homogeneous(False)
-        self._queue_flow.set_selection_mode(Gtk.SelectionMode.NONE)
-        self._queue_flow.set_min_children_per_line(1)
-        # rows wrap at the bars' width — a deep queue never widens
-        # the window, it takes another line of dots
-        self._queue_flow.set_max_children_per_line(30)
-        self._queue_flow.set_row_spacing(1)
-        self._queue_flow.set_column_spacing(1)
-        self._queue_box.append(self._queue_flow)
-        self._queue_box.set_visible(False)
-        self._queue_box.set_margin_end(10)
-        self.append(self._queue_box)
+        # the live block, in the main panel — always present: the two
+        # bars, grey when nothing renders, green over amber while a job
+        # runs; the queue box (only when a batch waits) sits under them
+        # and the steps/timer line, so a batch expands downward instead
+        # of pushing the bars apart
         # the two bars plus the elapsed line, always shown: grey while
         # idle or stopped, the running job's fill while it generates
         self._progress_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
@@ -137,6 +121,26 @@ class ComfySection(Gtk.Box):
         self._progress_line.set_halign(Gtk.Align.START)
         self._progress_box.append(self._progress_line)
         self.append(self._progress_box)
+        # the queue box, under the bars and the line: appearing expands
+        # the section downward — the bars never move when a batch forms
+        self._queue_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self._queue_box.add_css_class("queue-box")
+        self._queue_flow = Gtk.FlowBox()
+        # not homogeneous: every dot takes its natural width — a
+        # homogeneous cell is as wide as the ringed child, which reads
+        # as air between the plain dots
+        self._queue_flow.set_homogeneous(False)
+        self._queue_flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        self._queue_flow.set_min_children_per_line(1)
+        # rows wrap at the bars' width — a deep queue never widens
+        # the window, it takes another line of dots
+        self._queue_flow.set_max_children_per_line(30)
+        self._queue_flow.set_row_spacing(1)
+        self._queue_flow.set_column_spacing(1)
+        self._queue_box.append(self._queue_flow)
+        self._queue_box.set_visible(False)
+        self._queue_box.set_margin_end(10)
+        self.append(self._queue_box)
 
         # section notices — never a global banner (one section's failure
         # never blanks the other): a live-but-broken server, or a failed
