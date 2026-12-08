@@ -93,6 +93,11 @@ class CancelJob(_Intent):
 
 
 @dataclass(frozen=True)
+class CancelAllJobs(_Intent):
+    pass
+
+
+@dataclass(frozen=True)
 class Free(_Intent):
     pass
 
@@ -113,5 +118,6 @@ Intent = (
     | OpenComfyLog
     | OpenRenderOutput
     | CancelJob
+    | CancelAllJobs
     | Free
 )

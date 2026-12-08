@@ -41,7 +41,8 @@ class ComfySection(Gtk.Box):
         self._on_intent = on_intent
         self._acks = AckTracker()
         self._enabled = {"power": True, "restart": False, "cancel": False,
-                         "free": False, "open_ui": False, "start_log": False}
+                         "cancel_all": False, "free": False, "open_ui": False,
+                         "start_log": False}
 
         # the section box keeps a 12px end margin (panel.py) so it sits
         # symmetric in the card; the records scroll still rides the
@@ -76,6 +77,14 @@ class ComfySection(Gtk.Box):
         self._free = icon_button("perch-free-symbolic", "Free VRAM")
         self._free.connect("clicked", lambda *_: self._free_clicked())
         row.append(self._free)
+        # the free slot doubles as cancel-the-batch: while renders sit
+        # in the queue, freeing VRAM is not the useful verb — stopping
+        # the whole batch is (the single cancel keeps the running job)
+        self._cancel_all = icon_button(
+            "perch-cancel-all-symbolic", "Cancel the batch and clear the queue")
+        self._cancel_all.connect("clicked", lambda *_: self._cancel_all_clicked())
+        self._cancel_all.set_visible(False)
+        row.append(self._cancel_all)
 
         self._open_ui = icon_button("perch-open-external-symbolic", "Open ComfyUI")
         self._open_ui.connect("clicked", lambda *_: self._fire("open_ui", intents.OpenComfyUi()))
@@ -233,8 +242,15 @@ class ComfySection(Gtk.Box):
         self._job_id = snap.job_id
         self._cancel.set_visible(busy)  # the one shown-only-while-running control
         self._enabled["cancel"] = not stopped
+        # free VRAM and cancel-the-batch share one slot: the batch
+        # verb takes it while anything still waits behind the run
+        batch = busy and snap.queue_depth > 0
+        self._free.set_visible(not batch)
+        self._cancel_all.set_visible(batch)
         self._enabled["free"] = not stopped
         set_dimmed(self._free, stopped)
+        self._enabled["cancel_all"] = not stopped
+        set_dimmed(self._cancel_all, stopped)
         self._enabled["open_ui"] = not stopped
         set_dimmed(self._open_ui, stopped)
 
@@ -461,6 +477,14 @@ class ComfySection(Gtk.Box):
         self._fire_ack(
             "cancel", self._cancel, lambda s: s.job_id != jid,
             intents.CancelJob(jid))
+
+    def _cancel_all_clicked(self) -> None:
+        # the pulse settles when the queue is fully drained — the next
+        # snapshot shows no running job and nothing pending
+        self._fire_ack(
+            "cancel_all", self._cancel_all,
+            lambda s: s.job_id is None and s.queue_depth == 0,
+            intents.CancelAllJobs(), timeout_s=6.0)
 
     def _free_clicked(self) -> None:
         # the release is async (~1 s) and lands in the card reading,

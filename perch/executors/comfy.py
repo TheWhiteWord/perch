@@ -20,7 +20,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Callable
+from typing import Any, Callable
 
 from perch import config, state
 
@@ -94,6 +94,33 @@ def cancel_job(job_id: str) -> None:
     )
     with urllib.request.urlopen(req, timeout=_TIMEOUT_S):
         pass
+
+
+def active_job_ids(payload: Any) -> tuple[str, ...]:
+    """Every id a cancel-all must stop: the in_progress row plus the
+    pending ones — the queue as /api/jobs lists it."""
+    ids = []
+    for job in payload.get("jobs") or []:
+        if job.get("status") in ("in_progress", "pending"):
+            ids.append(str(job["id"]))
+    return tuple(ids)
+
+
+def cancel_all_jobs() -> None:
+    """The whole batch: the running job and everything still queued.
+    Each id goes over the per-id cancel route — the live-verified one
+    (a batch route exists upstream, source-read only). A job that
+    finishes before its cancel lands stays completed: the race is
+    ComfyUI's to resolve, the poll reports the truth."""
+    for job_id in active_job_ids(_get_json(_BASE, "/api/jobs")):
+        req = urllib.request.Request(
+            f"{_BASE}/api/jobs/{job_id}/cancel", method="POST"
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=_TIMEOUT_S):
+                pass
+        except urllib.error.HTTPError:
+            pass  # vanished mid-loop: finished or dequeued already
 
 
 def free() -> None:

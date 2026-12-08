@@ -214,12 +214,10 @@ def _state(name: str) -> state.Snapshot:
             ),
         )
     elif name == "comfy-batch":
-        # dev-only: the frozen mid-render moment — one job, a batch of
-        # seven images on a 60-step sampler, two minutes in. The
-        # batch size is invisible on purpose so far: ComfyUI's
-        # progress events carry steps only, not batch counts (a batch
-        # renders as one sampling pass), so the panel shows what the
-        # observer honestly sees — the same bars as any render.
+        # dev-only: the frozen mid-render moment — a batch of seven
+        # renders, one running with six still queued (the depth dots),
+        # 60-step sampler two minutes in. While the queue is loaded the
+        # free-VRAM slot swaps to cancel-the-batch.
         snap = state.Snapshot(
             card=state.CardReading(14.9, 16.0, now, False),
             swap=state.SwapSnapshot(
@@ -227,7 +225,7 @@ def _state(name: str) -> state.Snapshot:
                 models=_models(loaded=("qwen-27B-IQ4", "embedding")),
                 version="v279", last_error=None, pending=None,
             ),
-            comfy=_comfy(job="job-7c20",
+            comfy=_comfy(job="job-7c20", depth=6,
                          started=int(time.time() * 1000) - 124_000,
                          progress=state.JobProgress(
                              fraction=0.40, steps_done=24, steps_total=60),

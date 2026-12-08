@@ -50,3 +50,26 @@ class StopEnvelopeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ActiveJobIdsTests(unittest.TestCase):
+    """Cancel-all's target list: the running row plus the pending ones
+    (`/api/jobs` truth, live-verified statuses)."""
+
+    def test_running_and_pending_are_cancel_targets(self):
+        import json
+        payload = json.loads((FIX / "comfy-jobs-mixed.json").read_text())
+        by_status = {j["status"]: j["id"] for j in payload["jobs"]}
+        from perch.executors.comfy import active_job_ids
+        self.assertEqual(set(active_job_ids(payload)),
+                         {by_status["in_progress"], by_status["pending"]})
+
+    def test_terminal_rows_are_not_cancelled(self):
+        # completed/failed/cancelled rows are history — cancel-all
+        # touches only what can still be stopped
+        from perch.executors.comfy import active_job_ids
+        self.assertEqual(active_job_ids({"jobs": [
+            {"id": "a", "status": "completed"},
+            {"id": "b", "status": "failed"},
+        ]}), ())
+        self.assertEqual(active_job_ids({}), ())

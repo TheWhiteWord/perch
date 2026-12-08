@@ -1,6 +1,6 @@
 # perch icon set
 
-22 GNOME symbolic icons, one full-colour app icon, tray-ring notes.
+23 GNOME symbolic icons, one full-colour app icon, tray-ring notes.
 
 ## Install
 
@@ -14,6 +14,8 @@
 ## Format
 
 - 16x16 viewBox, one path, `fill="#bebebe"`, `fill-rule="evenodd"`
+  (cancel-all is the one nonzero exception: its diagonal crosses the
+  ring, which evenodd would punch holes through)
 - Strokes are expanded to real filled outlines: GTK forces `fill` on every
   path when recolouring, so stroke-only art would render as solid blobs
 - Stroke weight 1.5 (chevrons, close and the banner pause 1.75), round caps and joins
@@ -33,6 +35,7 @@
 | perch-open-external | window-new | arrow out of box |
 | perch-restart | view-refresh | circular arrows |
 | perch-cancel | process-stop | X in circle |
+| perch-cancel-all | new | slashed circle (hand-drawn; tabler `ban` proportions) |
 | perch-expand | pan-down | chevron down |
 | perch-collapse | pan-up | chevron up |
 | perch-close | window-close | X (heavier, crisp at ~24 px) |

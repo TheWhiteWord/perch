@@ -339,6 +339,8 @@ class PerchApp(Adw.Application):
                 intent.filename, intent.subfolder)
         if isinstance(intent, intents.CancelJob):
             return lambda: comfy_exec.cancel_job(intent.id)
+        if isinstance(intent, intents.CancelAllJobs):
+            return comfy_exec.cancel_all_jobs
         if isinstance(intent, intents.Free):
             return comfy_exec.free
         return None
