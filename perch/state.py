@@ -113,6 +113,18 @@ class JobRecord:
 
 
 @dataclass(frozen=True)
+class JobDot:
+    """One entry of the running batch, as the queue box shows it.
+
+    `status` is the live truth: "running" for the job the sampler is
+    on, "pending" for everything still queued behind it, and the
+    terminal word once it lands — completed/failed/cancelled dots
+    keep their colour until the batch drains."""
+    id: str
+    status: str  # running | pending | completed | failed | cancelled
+
+
+@dataclass(frozen=True)
 class ComfySnapshot:
     running: bool
     version: str | None  # from /system_stats comfyui_version, when up
@@ -124,6 +136,7 @@ class ComfySnapshot:
     start_log: str | None  # captured log of a failed panel-initiated start
     pending: Pending | None
     progress: JobProgress | None  # while step events for the job reach the /ws observer
+    batch: tuple[JobDot, ...] = ()  # the live batch, oldest first; drains to empty
 
 
 @dataclass(frozen=True)

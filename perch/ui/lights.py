@@ -27,11 +27,3 @@ def update_light(light: Gtk.Box, kind: str) -> None:
         light.remove_css_class(k)
     light.add_css_class(kind)
 
-
-def queue_dots(depth: int) -> Gtk.Box:
-    box = Gtk.Box(spacing=4)
-    for _ in range(depth):
-        dot = Gtk.Box()
-        dot.add_css_class("qdot")
-        box.append(dot)
-    return box

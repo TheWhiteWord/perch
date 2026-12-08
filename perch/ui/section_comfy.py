@@ -1,24 +1,30 @@
-"""The ComfyUI section: light + queue dots, the same power-toggle pattern
-(Start when stopped, Stop when running), restart, cancel (shown only
-while a job runs), free VRAM, open ComfyUI, the collapsed "More"
-expander, and an in-section amber notice for the two server states
-that need explaining (a live-but-broken server, a failed
-panel-initiated start linking to the captured log).
+"""The ComfyUI section: light, the power-toggle pattern (Start when
+stopped, Stop when running), restart, cancel (shown only while a job
+runs), free VRAM (swapped to cancel-the-batch while a queue waits
+behind the run), open ComfyUI, the collapsed "More" expander, and an
+in-section amber notice for the two server states that need explaining
+(a live-but-broken server, a failed panel-initiated start linking to
+the captured log).
 
-The "More" expander holds the two render surfaces. Live, while a job
-runs: the green job bar with the thin amber step bar under it and the
-elapsed line, all from the /ws observer (elapsed alone when the job's
-progress is private to its submitting client). Terminal: the records
-list — every render the server still remembers, newest on top, as
-objects composed of the frozen bar (green = completed, red = failed
-or cancelled) and the outcome's text: completed keeps its steps,
-duration, and checkpoint line plus a small picture icon that opens
-the render's saved output; failed/cancelled show only the red
-status word, the exception (or the steps it died at) on hover. Five
-records fit; past that the list scrolls. The per-row
-X and the clear button hide records (view state over server truth —
-a ComfyUI restart empties the list for real). No pause state exists:
-upstream has no pause mechanism, and none is invented."""
+The main panel always shows the render bars — grey while idle or
+stopped, the green job bar with the thin amber step bar under it while
+a job generates (elapsed alone in the line when the job's progress is
+private to its submitting client; the bars stay honestly grey). Above
+them, while a batch waits, the queue box: one dot per batch entry in
+submission order — the running job ringed, finished dots settled to
+green or red until the batch drains — wrapping to another row instead
+of ever widening the window.
+
+The "More" expander holds the records list — every render the server
+still remembers, newest on top, as objects composed of the frozen bar
+(green = completed, red = failed or cancelled) and the outcome's text:
+completed keeps its steps, duration, and checkpoint line plus a small
+picture icon that opens the render's saved output; failed/cancelled
+show only the red status word, the exception (or the steps it died at)
+on hover. Five whole records fit; the wheel pages by one entry. The
+per-row X and the clear button hide records (view state over server
+truth — a ComfyUI restart empties the list for real). No pause state
+exists: upstream has no pause mechanism, and none is invented."""
 
 from __future__ import annotations
 
@@ -29,7 +35,7 @@ from gi.repository import GLib, Gtk, Pango
 from perch import intents, state
 from perch.ui.banners import banner
 from perch.ui.buttons import AckTracker, icon_button, set_dimmed, set_icon
-from perch.ui.lights import indicator_light, update_light, queue_dots
+from perch.ui.lights import indicator_light, update_light
 
 _SECTION_ICON = "perch-image-symbolic"
 
@@ -55,9 +61,6 @@ class ComfySection(Gtk.Box):
         row.append(section_icon)
         self._light = indicator_light("idle")
         row.append(self._light)
-        self._status_extra = Gtk.Box(spacing=4)  # queue dots or "starting…"
-        self._status_extra.set_valign(Gtk.Align.CENTER)
-        row.append(self._status_extra)
         row.append(Gtk.Box(hexpand=True))
 
         self._power = icon_button("perch-stop-symbolic", "Stop ComfyUI")
@@ -95,20 +98,26 @@ class ComfySection(Gtk.Box):
         row.append(self._expand)
         self.append(row)
 
-        # section notices — never a global banner (one section's failure
-        # never blanks the other): a live-but-broken server, or a failed
-        # panel-initiated start whose captured log holds the why
-        self._notice = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        self._notice.set_margin_end(10)
-        self.append(self._notice)
-
-        # the "More" expander: the honest last-job line plus the version
-        # — detail info lives in the detail layer
-        self._revealer = Gtk.Revealer()
-        self._revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
-        more = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        # render progress, only while a job runs: the green job bar,
-        # the thin amber step bar under it, then the elapsed line
+        # the live block, in the main panel — always present: the queue
+        # box (only when a batch waits) over the two bars, grey when
+        # nothing renders, green over amber while a job runs
+        self._queue_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self._queue_box.add_css_class("queue-box")
+        self._queue_flow = Gtk.FlowBox()
+        self._queue_flow.set_homogeneous(True)
+        self._queue_flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        self._queue_flow.set_min_children_per_line(1)
+        # rows wrap at the bars' width — a deep queue never widens
+        # the window, it takes another line of dots
+        self._queue_flow.set_max_children_per_line(30)
+        self._queue_flow.set_row_spacing(4)
+        self._queue_flow.set_column_spacing(6)
+        self._queue_box.append(self._queue_flow)
+        self._queue_box.set_visible(False)
+        self._queue_box.set_margin_end(10)
+        self.append(self._queue_box)
+        # the two bars plus the elapsed line, always shown: grey while
+        # idle or stopped, the running job's fill while it generates
         self._progress_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
         self._progress_box.set_margin_end(10)
         self._bar_job = Gtk.ProgressBar()
@@ -124,7 +133,19 @@ class ComfySection(Gtk.Box):
         self._progress_line.add_css_class("detail")
         self._progress_line.set_halign(Gtk.Align.START)
         self._progress_box.append(self._progress_line)
-        more.append(self._progress_box)
+        self.append(self._progress_box)
+
+        # section notices — never a global banner (one section's failure
+        # never blanks the other): a live-but-broken server, or a failed
+        # panel-initiated start whose captured log holds the why
+        self._notice = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self._notice.set_margin_end(10)
+        self.append(self._notice)
+
+        # the "More" expander: the records list plus the version
+        self._revealer = Gtk.Revealer()
+        self._revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
+        more = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         # render records, newest first: server truth (`/api/jobs`
         # terminal rows) plus what the panel observed of each render —
         # the X and the clear button only hide rows (view state); the
@@ -225,12 +246,11 @@ class ComfySection(Gtk.Box):
         else:
             self._enabled["start_log"] = False
 
-        # queue dots while a job runs; a panel-initiated start shows
-        # nothing extra — the amber starting light carries the window
-        for child in self._children(self._status_extra):
-            self._status_extra.remove(child)
-        if snap.running and busy:
-            self._status_extra.append(queue_dots(snap.queue_depth))
+        # the queue lives in the main-panel box now; a panel-initiated
+        # start shows nothing extra — the amber starting light carries
+        # the window (the status area keeps whatever the pending-start
+        # notice put there)
+        self._render_batch(snap)
 
         set_icon(self._power, "perch-start-symbolic" if stopped else "perch-stop-symbolic")
         self._power.set_tooltip_text("Start ComfyUI" if stopped else "Stop ComfyUI")
@@ -265,20 +285,14 @@ class ComfySection(Gtk.Box):
             update_light(self._light, "starting")
 
     def _set_progress(self, snap: state.ComfySnapshot, busy: bool) -> None:
-        """The expander's progress block. While no job runs there is
-        nothing to say; while one runs the elapsed line always shows
-        (poll truth) and the bars join only when the /ws observer is
-        actually receiving this job's events — private progress
-        (browser-submitted jobs) degrades to elapsed, never a faked
-        bar. Snapshots land at 1 Hz while the panel is open, so the
-        elapsed line ticks with them."""
-        if not busy:
-            self._progress_box.set_visible(False)
-            return
-        self._progress_box.set_visible(True)
-        progress = snap.progress
-        self._bar_job.set_visible(progress is not None)
-        self._bar_steps.set_visible(progress is not None)
+        """The main-panel bars, always present: grey while idle or
+        stopped, filled while a job runs. The fill joins only when
+        the /ws observer is actually receiving this job's events —
+        private progress (browser-submitted jobs) degrades to grey
+        bars plus the elapsed line, never a faked fill. Snapshots
+        land at 1 Hz while the panel is open, so the elapsed line
+        ticks with them."""
+        progress = snap.progress if busy else None
         if progress is not None:
             self._bar_job.set_fraction(min(progress.fraction, 1.0))
             self._bar_steps.set_fraction(
@@ -286,8 +300,11 @@ class ComfySection(Gtk.Box):
                 if progress.steps_total else 0.0)
             steps = f"step {progress.steps_done}/{progress.steps_total}"
         else:
+            # the honest grey: no observer truth, no fill
+            self._bar_job.set_fraction(0.0)
+            self._bar_steps.set_fraction(0.0)
             steps = None
-        elapsed = self._elapsed(snap.job_started_ms)
+        elapsed = self._elapsed(snap.job_started_ms) if busy else None
         if steps is not None and elapsed is not None:
             self._progress_line.set_text(f"{steps} · {elapsed}")
         elif steps is not None:
@@ -298,6 +315,46 @@ class ComfySection(Gtk.Box):
             self._progress_line.set_text("")
         self._progress_line.set_visible(
             self._progress_line.get_text() != "")
+
+    def _render_batch(self, snap: state.ComfySnapshot) -> None:
+        """The queue box: one dot per batch entry, oldest submission
+        first — the running job ringed, finished dots settled to
+        their outcome colour, pending ones neutral. Visible only
+        while a batch is actually waiting (more than one entry);
+        a deep queue wraps to another row of dots instead of ever
+        widening the window. The box rebuilds only when the batch
+        actually changed — the 1 Hz snapshots are mostly identical."""
+        batch = snap.batch
+        show = len(batch) > 1
+        self._queue_box.set_visible(show)
+        if not show:
+            self._batch_shown = ()
+            return
+        if tuple(batch) == getattr(self, "_batch_shown", ()):
+            return
+        self._batch_shown = tuple(batch)
+        for child in list(self._queue_flow):
+            self._queue_flow.remove(child)
+        for dot in batch:
+            self._queue_flow.append(self._batch_dot(dot))
+
+    @staticmethod
+    def _batch_dot(dot: state.JobDot) -> Gtk.Widget:
+        """One queue entry: a small coloured box; the running one
+        carries a light outer ring with breathing space."""
+        inner = Gtk.Box()
+        inner.add_css_class("b-dot")
+        status = ("b-ok" if dot.status == "completed"
+                  else "b-err" if dot.status in ("failed", "cancelled")
+                  else "b-run" if dot.status == "running"
+                  else "b-pend")
+        inner.add_css_class(status)
+        if dot.status != "running":
+            return inner
+        ring = Gtk.Box()
+        ring.add_css_class("b-ring")
+        ring.append(inner)
+        return ring
 
     @staticmethod
     def _elapsed(started_ms: int | None) -> str | None:

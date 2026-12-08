@@ -107,6 +107,21 @@ def parse_jobs(payload: Any) -> tuple[str | None, int | None, tuple]:
     return current, started, tuple(rec for _t, rec in records[:_MAX_RECORDS])
 
 
+def parse_live_jobs(payload: Any) -> tuple[state.JobDot, ...]:
+    """The non-terminal rows → batch dots, oldest submission first:
+    the running job (the ring) followed by everything queued behind
+    it. `in_progress` becomes "running" — the dot vocabulary."""
+    live = []
+    for job in payload.get("jobs") or []:
+        status = job.get("status")
+        if status in ("in_progress", "pending"):
+            live.append((job.get("create_time", 0),
+                         state.JobDot(str(job["id"]), "running"
+                                      if status == "in_progress" else "pending")))
+    live.sort(key=lambda pair: pair[0])
+    return tuple(dot for _t, dot in live)
+
+
 def parse_job_record(job: Any) -> state.JobRecord:
     """A terminal row → the record's row truth. Failed rows carry the
     full `execution_error` (exception_message/exception_type/
@@ -230,6 +245,7 @@ class ComfyProvider:
         self._observed_order: list[str] = []
         # requested checkpoint per job id, from the detail fetch —
         # pruned to the ids the records window still shows
+        self._batch: tuple[state.JobDot, ...] = ()
         self._details: dict[str, tuple[str | None,
                                        tuple[str, str, str] | None]] = {}
         # panel-own knowledge (executor-set, snapshot-borne):
@@ -326,8 +342,8 @@ class ComfyProvider:
 
         version, used_gib, total_gib = parse_system_stats(stats)
         depth = parse_queue_depth(_get_json(self._base, "/queue"))
-        current, started_ms, records = parse_jobs(
-            _get_json(self._base, "/api/jobs"))
+        jobs_payload = _get_json(self._base, "/api/jobs")
+        current, started_ms, records = parse_jobs(jobs_payload)
         with self._lock:
             self._running = True
             self._version = version
@@ -339,8 +355,36 @@ class ComfyProvider:
                 used_gib, total_gib, time.monotonic(), stale=False
             )
             self._records = self._enrich(records)
+            self._batch = self._update_batch(
+                parse_live_jobs(jobs_payload), self._records)
             self._settle_panel_state()
         self._emit()
+
+    def _update_batch(self, live: tuple[state.JobDot, ...],
+                      records: tuple) -> tuple[state.JobDot, ...]:
+        """The queue box's truth: the batch as it drains. Live rows
+        join by id (a submit mid-batch is part of the batch); a
+        member that finishes keeps its dot — settled to its terminal
+        colour from the records list — until the batch fully drains;
+        then the box disappears and the next queue starts fresh.
+        Order is submission order: oldest first, the running dot
+        wherever its turn is."""
+        settled = {rec.id: rec.status for rec in records}
+        known = {d.id for d in self._batch}
+        live_status = {d.id: d.status for d in live}
+        out = []
+        for d in self._batch:
+            if d.id in live_status:
+                out.append(state.JobDot(d.id, live_status[d.id]))
+            elif d.id in settled:
+                out.append(state.JobDot(d.id, settled[d.id]))
+            # else: gone server-side with no trace (a dequeued pending
+            # cancel leaves no history row) — its dot drops out
+        out.extend(d for d in live if d.id not in known)
+        batch = tuple(out)
+        if not any(d.status in ("running", "pending") for d in batch):
+            return ()  # drained: grey bars, no box
+        return batch
 
     def _enrich(self, records: tuple) -> tuple:
         """Row truth + what perch observed, per record: the frozen
@@ -394,6 +438,9 @@ class ComfyProvider:
         self._queue_depth = 0
         self._last_error = None
         self._card = None
+        # the batch dies with the server — whatever ran is in the
+        # records, the queue behind it is gone
+        self._batch = ()
 
     def _on_ws_text(self, message: str) -> None:
         """One `/ws` text message → the per-prompt observed progress.
@@ -472,6 +519,7 @@ class ComfyProvider:
                 # foreign submission) never reach the UI
                 progress=(self._observed.get(self._job_id)
                           if self._running and self._job_id else None),
+                batch=self._batch,
             )
             card = self._card
         cb = self._on_update

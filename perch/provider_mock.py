@@ -51,7 +51,7 @@ def _models(loaded=(), starting=()):
 
 
 def _comfy(running=True, job=None, depth=0, started=None, progress=None,
-           records=()):
+           records=(), batch=()):
     return state.ComfySnapshot(
         running=running,
         version="0.34.2" if running else None,
@@ -63,6 +63,7 @@ def _comfy(running=True, job=None, depth=0, started=None, progress=None,
         start_log=None,
         pending=None,
         progress=progress,
+        batch=batch,
     )
 
 
@@ -145,6 +146,11 @@ def _state(name: str) -> state.Snapshot:
                          started=int(time.time() * 1000) - 12_000,
                          progress=state.JobProgress(
                              fraction=0.62, steps_done=12, steps_total=20),
+                         batch=(
+                             state.JobDot("job-7c1f", "running"),
+                             state.JobDot("job-7c1g", "pending"),
+                             state.JobDot("job-7c1h", "pending"),
+                         ),
                          records=(
                              _record("job-7c1d", "completed", duration_s=84),
                              _record("job-7c1c", "completed", duration_s=79,
@@ -225,10 +231,19 @@ def _state(name: str) -> state.Snapshot:
                 models=_models(loaded=("qwen-27B-IQ4", "embedding")),
                 version="v279", last_error=None, pending=None,
             ),
-            comfy=_comfy(job="job-7c20", depth=6,
+            comfy=_comfy(job="job-7c20", depth=5,
                          started=int(time.time() * 1000) - 124_000,
                          progress=state.JobProgress(
                              fraction=0.40, steps_done=24, steps_total=60),
+                         batch=(
+                             state.JobDot("job-7c1e", "completed"),
+                             state.JobDot("job-7c20", "running"),
+                             state.JobDot("job-7c21", "pending"),
+                             state.JobDot("job-7c22", "pending"),
+                             state.JobDot("job-7c23", "pending"),
+                             state.JobDot("job-7c24", "pending"),
+                             state.JobDot("job-7c25", "pending"),
+                         ),
                          records=(
                              _record("job-7c1d", "completed", duration_s=213),
                              _record("job-7c1c", "completed", duration_s=197,

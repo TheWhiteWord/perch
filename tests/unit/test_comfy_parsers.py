@@ -342,3 +342,52 @@ class ProviderProgressTests(unittest.TestCase):
         p._on_ws_text("not json")
         p._on_ws_text(json.dumps({"type": "progress", "data": {}}))
         self.assertEqual(p._observed, {})
+
+
+class BatchTests(unittest.TestCase):
+    """The queue box's truth: live rows in, drain-ordered dots out —
+    finished members keep their dot until the batch empties."""
+
+    def _provider(self, **fields):
+        from perch.providers.comfy import ComfyProvider
+        p = ComfyProvider()
+        for name, value in fields.items():
+            setattr(p, name, value)
+        return p
+
+    def test_live_rows_oldest_submission_first(self):
+        from perch.providers.comfy import parse_live_jobs
+        payload = _fixture("comfy-jobs-mixed.json")
+        dots = parse_live_jobs(payload)
+        self.assertEqual([d.status for d in dots], ["running", "pending"])
+        self.assertEqual(len({d.id for d in dots}), 2)
+        # submission order, not list order: the earlier create_time runs
+        self.assertEqual(
+            [job["id"] for job in sorted(payload["jobs"],
+                                         key=lambda j: j["create_time"])
+             if job["status"] in ("in_progress", "pending")],
+            [d.id for d in dots])
+
+    def test_batch_members_settle_and_drain(self):
+        from perch.providers.comfy import parse_live_jobs
+        p = self._provider()
+        live = parse_live_jobs(_fixture("comfy-jobs-mixed.json"))
+        first, second = live  # submission order
+        self.assertEqual([d.status for d in live], ["running", "pending"])
+        # the queue forms: the running job, everything queued behind it
+        batch = p._update_batch(live, ())
+        self.assertEqual([(d.id, d.status) for d in batch],
+                         [(first.id, "running"), (second.id, "pending")])
+        # the first finished green — its dot keeps its place, settled;
+        # the second is on the sampler now, the ring moved to it
+        done = state.JobRecord(
+            id=first.id, status="completed", fraction=1.0,
+            steps=None, duration_s=42, model=None, error=None)
+        p._batch = batch
+        batch = p._update_batch(
+            (state.JobDot(second.id, "running"),), (done,))
+        self.assertEqual([(d.id, d.status) for d in batch],
+                         [(first.id, "completed"), (second.id, "running")])
+        # drain: nothing live left — the box disappears, bars go grey
+        p._batch = batch
+        self.assertEqual(p._update_batch((), (done,)), ())
