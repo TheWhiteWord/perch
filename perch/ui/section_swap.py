@@ -42,7 +42,7 @@ class SwapSection(Gtk.Box):
         row.append(self._pause)
 
         self._unload_all = icon_button(
-            "perch-unload-all-symbolic", "Unload all (also embedding)")
+            "perch-unload-all-symbolic", "Unload all")
         self._unload_all.connect("clicked", lambda *_: self._unload_all_clicked())
         row.append(self._unload_all)
 
