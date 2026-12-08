@@ -210,6 +210,17 @@ at the fraction a cancel actually reached */
 .rec-x:hover {
   opacity: 1.0;
 }
+/* the clear-records eraser in the footer row: small, dimmed like the
+   per-row X until hovered */
+.rec-clear {
+  min-width: 16px;
+  min-height: 16px;
+  padding: 0;
+  opacity: 0.55;
+}
+.rec-clear:hover {
+  opacity: 1.0;
+}
 /* the completed record's output icon: the section's picture icon,
    small, in the panel's own foreground color */
 .rec-open {
