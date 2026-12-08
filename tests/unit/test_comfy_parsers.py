@@ -21,6 +21,7 @@ from pathlib import Path
 from perch import state
 from perch.providers.comfy import (
     ComfyReading,
+    LastJob,
     parse_job_checkpoint,
     parse_jobs,
     parse_progress,
@@ -88,9 +89,10 @@ class JobsTests(unittest.TestCase):
         payload = _fixture("comfy-jobs-list.json")
         current, _started, last = parse_jobs(payload)
         self.assertIsNone(current)
-        self.assertEqual(last, max(payload["jobs"], key=lambda j: j["create_time"])["id"])
+        newest = max(payload["jobs"], key=lambda j: j["create_time"])
+        self.assertEqual((last.id, last.status), (newest["id"], newest["status"]))
         reversed_ = {"jobs": list(reversed(payload["jobs"]))}
-        self.assertEqual(parse_jobs(reversed_)[2], last)
+        self.assertEqual(parse_jobs(reversed_)[2].id, last.id)
 
     def test_current_and_last_coexist(self):
         # a render in flight over a completed history: the in_progress
@@ -99,7 +101,42 @@ class JobsTests(unittest.TestCase):
         completed = _fixture("comfy-jobs-list.json")["jobs"]
         current, _started, last = parse_jobs({"jobs": completed + [in_progress]})
         self.assertEqual(current, in_progress["id"])
-        self.assertEqual(last, completed[0]["id"])
+        self.assertEqual(last.id, completed[0]["id"])
+
+
+class JobOutcomeTests(unittest.TestCase):
+    """Terminal outcomes (live captures 2026-12-08 — a failed OOM
+    render, a mid-sampler cancel, a queued-then-dequeued pending job)."""
+
+    def test_pending_is_never_the_last_job(self):
+        # the pending row is the newest in the list while a render
+        # holds the queue — it has not run and must not wear the label
+        by_status = {j["status"]: j["id"] for j in
+                     _fixture("comfy-jobs-mixed.json")["jobs"]}
+        current, _started, last = parse_jobs(_fixture("comfy-jobs-mixed.json"))
+        self.assertEqual(current, by_status["in_progress"])
+        self.assertEqual(last.id, by_status["failed"])
+        self.assertNotEqual(last.id, by_status["pending"])
+
+    def test_failed_row_carries_the_exception(self):
+        _current, _started, last = parse_jobs(_fixture("comfy-jobs-mixed.json"))
+        self.assertEqual(last.status, "failed")
+        self.assertEqual(last.node, "KSampler")
+        # the message is collapsed to one line — the raw OOM text is
+        # multi-line with CUDA tips
+        self.assertNotIn("\n", last.error)
+        self.assertIn("out of memory", last.error)
+
+    def test_cancelled_row_has_no_exception(self):
+        # a cancel is not an error: the newest terminal row (the
+        # mid-sampler cancel, newer than the completed render before
+        # it) carries the status and nothing else
+        current, _started, last = parse_jobs(
+            _fixture("comfy-jobs-cancelled.json"))
+        self.assertIsNone(current)
+        self.assertEqual(last.status, "cancelled")
+        self.assertIsNone(last.node)
+        self.assertIsNone(last.error)
 
 
 class CheckpointTests(unittest.TestCase):
@@ -129,6 +166,8 @@ class SnapshotAssemblyTests(unittest.TestCase):
                 job_started_ms=None,
                 queue_depth=parse_queue_depth(_fixture("comfy-queue-idle.json")),
                 last_job=parse_job_checkpoint(_fixture("comfy-job-detail.json")),
+                last_status="completed",
+                last_fail=None,
                 last_error=None,
                 start_log=None,
                 pending=None,
@@ -151,6 +190,7 @@ class SnapshotAssemblyTests(unittest.TestCase):
                 running=False, version=None, job_id=None,
                 job_started_ms=None, queue_depth=0,
                 last_job="SDXL/JuggernautXL.safetensors",  # survives a stop
+                last_status="completed", last_fail=None,  # so does the outcome
                 last_error=None, start_log=None, pending=None,
                 progress=None,
             ),

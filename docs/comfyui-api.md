@@ -122,7 +122,7 @@ stderr — the panel can consume either. "Already stopped" and "not ComfyUI on t
 distinct, typed errors; the button never needs to guess. Restart = stop + start, verified as a
 sequence (second start ready in 8.7 s).
 
-### Cancel + free (control endpoints, live 2026-12-07)
+### Cancel + free (control endpoints, live 2026-12-07; lifecycle extended live 2026-12-08)
 
 ```
 POST /api/jobs/{id}/cancel   → 200 {"cancelled": true}
@@ -130,12 +130,62 @@ POST /api/jobs/{id}/cancel   → 200 {"cancelled": true}
   becomes "cancelled" (a third status value — the display survey had
   seen in_progress/completed only); the requested checkpoint stays
   resident (cancel stops the job, it does not unload anything)
+  the interrupt is announced on /ws as "execution_interrupted"
+  {prompt_id, node_id, node_type, executed, timestamp} — sent to the
+  submitting client, or broadcast to every socket for a client_id-less
+  submission (the perch observer hears it; live-verified mid-sampler)
+
+a PENDING job cancelled (live): {"cancelled": true} and the row is
+  DEQUEUED — it vanishes from /api/jobs entirely, no history row, no
+  "cancelled" record. A cancel that loses the race (job finished
+  first) → {"cancelled": false}, the job stays "completed".
+
+POST /api/jobs/cancel {"job_ids": [...]}   → batch; same mechanics per id
+POST /interrupt {"prompt_id": ...}        → legacy untargeted/targeted interrupt
+```
+
+**No pause exists** (source-verified 0.34.2): no route, no status, no
+mechanism — a panel must not invent one client-side.
+
+### Job outcomes — failure (live 2026-12-08)
+
+Statuses in `/api/jobs` rows: `pending` (a queued job, newest-first in
+the list), `in_progress`, `completed`, `cancelled`, `failed`
+(`status_str "error"` without an interrupt; an interrupted job is
+`cancelled` — `jobs.py` normalize).
+
+```
+failed row (list, live — a 2048² latent OOM):
+{"id": "f99ba970-…", "status": "failed", "create_time": …,
+ "execution_start_time": …, "execution_end_time": …,
+ "execution_error": {"node_id": "3", "node_type": "KSampler",
+   "exception_type": "torch.OutOfMemoryError",
+   "exception_message": "Allocation on device 0 would exceed allowed
+     memory. (out of memory) … multi-line, with CUDA tips",
+   "traceback": [...], "current_inputs": [...], "timestamp": …},
+ "outputs_count": 0, …}
+```
+
+- **The list row carries the full `execution_error`** — a 1 Hz poll
+  sees a failure with zero extra requests, for every submission type
+  including browser jobs. A `cancelled` row carries none (a cancel is
+  not an error).
+- **The WS `execution_error` event reaches no socket for client_id-less
+  jobs**: `execution.add_message` sends only when
+  `server.client_id is not None or broadcast`, and the error message is
+  `broadcast=False` — so for comfy-mcp/script submissions it is recorded
+  but never sent (source-verified; the live observer confirmed zero
+  `execution_error` events during the failing render). The poll is the
+  only reliable failure surface.
+- Submit-time validation failures (bad node ids, out-of-range widget
+  values — every numeric input is range-checked) never become jobs:
+  `POST /prompt` answers 400 with `node_errors`. A `failed` job is
+  always a *runtime* failure (OOM, missing file at execution, …).
 
 POST /free {"unload_models": true, "free_memory": true}   → 200, empty body
   with SDXL resident after a render: used 7.10 → 0.75 GiB within ~1 s —
   the async release is fast on this box; a panel may promise only
   "requested" and let its next readings show the drop
-```
 
 ---
 

@@ -1,0 +1,31 @@
+{
+ "jobs": [
+  {
+   "id": "d7524c9e-ef72-4995-9903-22642de16c82",
+   "status": "completed",
+   "priority": 10,
+   "create_time": 1796746286267,
+   "execution_start_time": 1796746286268,
+   "execution_end_time": 1796746289122,
+   "outputs_count": 1,
+   "previewable_outputs_count": 1,
+   "preview_output": {
+    "filename": "perch_verify_00002_.png",
+    "subfolder": "",
+    "type": "output",
+    "nodeId": "9",
+    "mediaType": "images"
+   }
+  },
+  {
+   "id": "96e9883c-2509-42ec-9ce2-19b5adf9e433",
+   "status": "cancelled",
+   "priority": 11,
+   "create_time": 1796746294782,
+   "execution_start_time": 1796746294782,
+   "execution_end_time": 1796746300832,
+   "outputs_count": 0,
+   "previewable_outputs_count": 0
+  }
+ ]
+}

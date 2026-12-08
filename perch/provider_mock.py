@@ -1,9 +1,10 @@
 """Mock provider — cycles the six render-matrix states automatically.
 
 `PERCH_MOCK_STATE` forces one state (dev-only affordance): one of
-`normal, preloading, down, paused, crash, render`, or `comfy-starting`
-(a seventh cell, reachable only here, exercising the pending-action
-window the live executors will produce).
+`normal, preloading, down, paused, crash, render`, `comfy-starting`,
+`comfy-start-failed`, or `comfy-failed` (dev-only cells, reachable
+only here: the pending-action window, the failed-start log link, and
+the failed-render red notice).
 
 States mirror the approved mockup (`specs/perch_approach_b_final_candidate.html`)
 with the real 7-model inventory. VRAM numbers stand in for what the two
@@ -49,7 +50,7 @@ def _models(loaded=(), starting=()):
 
 
 def _comfy(running=True, job=None, depth=0, last="sdxl-base",
-           started=None, progress=None):
+           started=None, progress=None, last_status=None, last_fail=None):
     return state.ComfySnapshot(
         running=running,
         version="0.34.2" if running else None,
@@ -57,6 +58,8 @@ def _comfy(running=True, job=None, depth=0, last="sdxl-base",
         job_started_ms=started,
         queue_depth=depth,
         last_job=last if running else None,
+        last_status=last_status,
+        last_fail=last_fail,
         last_error=None,
         start_log=None,
         pending=None,
@@ -142,8 +145,24 @@ def _state(name: str) -> state.Snapshot:
             comfy=state.ComfySnapshot(
                 running=False, version=None, job_id=None,
                 job_started_ms=None, queue_depth=0,
-                last_job=None, last_error=None, start_log=None,
+                last_job=None, last_status=None, last_fail=None,
+                last_error=None, start_log=None,
                 pending=state.Pending.STARTING, progress=None,
+            ),
+        )
+    elif name == "comfy-failed":
+        # dev-only: the newest terminal job failed — the red notice
+        snap = state.Snapshot(
+            card=state.CardReading(7.6, 16.0, now, False),
+            swap=state.SwapSnapshot(
+                reachable=True, paused=False,
+                models=_models(loaded=("qwen-27B-IQ4", "embedding")),
+                version="v279", last_error=None, pending=None,
+            ),
+            comfy=_comfy(
+                last_status="failed",
+                last_fail="KSampler: Allocation on device 0 would exceed "
+                          "allowed memory. (out of memory)",
             ),
         )
     elif name == "comfy-start-failed":
@@ -159,7 +178,8 @@ def _state(name: str) -> state.Snapshot:
             comfy=state.ComfySnapshot(
                 running=False, version=None, job_id=None,
                 job_started_ms=None, queue_depth=0,
-                last_job=None, last_error=None,
+                last_job=None, last_status=None, last_fail=None,
+                last_error=None,
                 start_log="~/.local/state/perch/comfyui.log",
                 pending=None, progress=None,
             ),
@@ -174,7 +194,8 @@ class MockProvider(Provider):
 
     def __init__(self):
         forced = os.environ.get("PERCH_MOCK_STATE")
-        valid = _CYCLE + ("comfy-starting", "comfy-start-failed")
+        valid = _CYCLE + ("comfy-starting", "comfy-start-failed",
+                           "comfy-failed")
         if forced is not None and forced not in valid:
             raise ValueError(
                 f"PERCH_MOCK_STATE: unknown state {forced!r} "

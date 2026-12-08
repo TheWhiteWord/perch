@@ -29,12 +29,19 @@ handoff that was cut short), so implementers do not have to parse its JS.
      pattern (Start when stopped, Stop when running); then restart, cancel
      current job — shown only while a job runs — free VRAM, open ComfyUI;
      and a collapsed "More" expander (render progress while a job runs,
-     the last-job line + the version line). The section carries an
-     in-section amber notice for the two
-     states that need explaining: a live-but-broken server (HTTP answer
-     from something that is not a healthy ComfyUI) and a failed
-     panel-initiated start (the notice's link opens the captured start
-     log — the only why-did-it-fail surface).
+     the last-job line + the version line). The section carries
+     in-section notices, one at a time by priority: amber for a
+     live-but-broken server (HTTP answer from something that is not a
+     healthy ComfyUI) or a failed panel-initiated start (the notice's
+     link opens the captured start log — the only why-did-it-fail
+     surface); red for a render that did not complete — the newest
+     terminal job failed (body = the upstream exception, one line,
+     e.g. "render failed: KSampler: Allocation on device 0 would exceed
+     allowed memory") or was cancelled by any client ("render
+     cancelled"; same red line, the message says which). Completed
+     renders stay silent — success is the norm. The outcome hides
+     while a new job runs, is replaced when a newer job ends, and
+     survives a server stop like the last-job line does.
 3. **Detail layers (expand = a decision).**
    - Models: per-model icon chips — loaded = green fill, starting = amber
      pulsing, idle = neutral, all dimmed when swap is down; click a chip =
@@ -110,6 +117,7 @@ the design — no surface asks for it.
 | Crash line + logs link | `/api/metrics/activity` `error_msg` / `logData` SSE / `/logs` |
 | Model chips (which, loaded/starting) | `/v1/models` inventory + `status.value`; starting state via `/running`/SSE |
 | ComfyUI light + queue dots | `:8188` port / `/system_stats`; `/queue` depth |
+| ComfyUI render-outcome notice (failed/cancelled) | `/api/jobs` newest terminal row — `status` + `execution_error` (exception message, node type); the poll sees failures for every submission type, the WS `execution_error` event reaches no socket for client-less jobs |
 | ComfyUI render progress (More expander) | `/ws` `progress`/`progress_state` broadcast for client_id-less submissions — job bar = summed sampler steps, step bar = current sampler; elapsed from `/api/jobs` `create_time` |
 | Last-job line | `/api/jobs` + `/api/jobs/{id}` workflow — labeled "last used" |
 | Cancel button (while a job runs) | current job id from `/api/jobs` → `POST /api/jobs/{id}/cancel` |

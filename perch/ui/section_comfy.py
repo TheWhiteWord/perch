@@ -4,10 +4,13 @@ while a job runs), free VRAM, open ComfyUI, the collapsed "More"
 expander (render progress while a job runs — the green job bar with
 the thin amber step bar under it and the elapsed line, all live from
 the /ws observer; elapsed alone when the job's progress is private to
-its submitting client — plus last-job line + version), and an
-in-section amber notice for the two states that need explaining: a
-live-but-broken server and a failed panel-initiated start (the notice
-links to the captured log)."""
+its submitting client — plus last-job line + version), an in-section
+amber notice for the two server states that need explaining (a
+live-but-broken server and a failed panel-initiated start, linking to
+the captured log), and a red notice for a render that did not
+complete: the newest terminal job failed (with the upstream exception
+as the body) or was cancelled (by the panel or by any client — the
+message says which)."""
 
 from __future__ import annotations
 
@@ -146,6 +149,23 @@ class ComfySection(Gtk.Box):
                 link_tooltip="Open the captured start log",
             ))
             self._enabled["start_log"] = True
+        elif not busy and snap.last_status == "failed":
+            # the newest terminal job died — the red line, with the
+            # upstream exception as the body (a failed render is never
+            # allowed to read as a completed one). Hidden while a new
+            # job runs; replaced when a newer job ends. Like the
+            # last-job line, the outcome survives a server stop —
+            # what ran before is still true
+            self._notice.append(banner(
+                "err", "perch-warning-symbolic",
+                f"render failed: {snap.last_fail or 'unknown error'}",
+            ))
+        elif not busy and snap.last_status == "cancelled":
+            # same red line for a cancelled render — the message says
+            # which of the two it is
+            self._notice.append(banner(
+                "err", "perch-cancel-symbolic", "render cancelled",
+            ))
         else:
             self._enabled["start_log"] = False
 

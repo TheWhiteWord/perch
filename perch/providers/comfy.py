@@ -48,6 +48,24 @@ _POLL_CLOSED_S = 5.0  # tray-only
 
 _GIB = 1024**3
 
+# statuses a job may end with; `pending` rows have not run and must
+# never wear the "last job" label (live 2026-12-08: a pending row is
+# the newest in the list while a render holds the queue)
+_TERMINAL = ("completed", "failed", "cancelled")
+
+
+@dataclass(frozen=True)
+class LastJob:
+    """The newest terminal job — the honest "last job". `error` is the
+    failed job's exception message (whitespace-collapsed; the banner
+    ellipsizes and the full text lives upstream), `node` the failing
+    node type. A cancelled job carries neither (live-verified)."""
+
+    id: str
+    status: str
+    node: str | None
+    error: str | None
+
 
 @dataclass(frozen=True)
 class ComfyReading:
@@ -76,22 +94,39 @@ def parse_queue_depth(payload: Any) -> int:
     return len(payload["queue_pending"])
 
 
-def parse_jobs(payload: Any) -> tuple[str | None, int | None, str | None]:
+def parse_jobs(payload: Any) -> tuple[str | None, int | None, LastJob | None]:
     """→ (current job id — the cancel target, its create_time in epoch
-    ms — the elapsed timer source, last job id). `in_progress` marks
-    the current one; the newest other row is the last job, whatever its
-    terminal status. List order is not relied on: create_time decides."""
+    ms — the elapsed timer source, the newest *terminal* job). A
+    `pending` row is skipped: it has not run, so it is nobody's "last
+    job". List order is not relied on: create_time decides."""
     current, last = None, None
     current_t = last_t = -1
     started: int | None = None
     for job in payload.get("jobs") or []:
         t = job.get("create_time", 0)
-        if job.get("status") == "in_progress":
+        status = job.get("status")
+        if status == "in_progress":
             if t >= current_t:
                 current, current_t, started = job["id"], t, job.get("create_time")
-        elif t >= last_t:
-            last, last_t = job["id"], t
+        elif status in _TERMINAL and t >= last_t:
+            last, last_t = _last_job(job), t
     return current, started, last
+
+
+def _last_job(job: Any) -> LastJob:
+    """A terminal row → LastJob. Failed rows carry the full
+    `execution_error` (exception_message/exception_type/node_type,
+    live-verified 2026-12-08); cancelled and completed rows carry
+    none. The message is collapsed to one line — the notice is a
+    banner, and the full text lives in ComfyUI's own UI."""
+    err = job.get("execution_error") or {}
+    message = " ".join(str(err.get("exception_message") or "").split())
+    return LastJob(
+        id=str(job["id"]),
+        status=str(job["status"]),
+        node=(str(err["node_type"]) if err.get("node_type") else None),
+        error=(message or None),
+    )
 
 
 def parse_progress(payload: Any) -> tuple[str, int, int]:
@@ -163,6 +198,8 @@ class ComfyProvider:
         self._queue_depth = 0
         self._last_job: str | None = None
         self._last_job_id: str | None = None  # whose detail was fetched
+        self._last_status: str | None = None  # the last job's terminal status
+        self._last_fail: str | None = None  # failed job's one-line cause
         self._last_error: str | None = None
         self._card: state.CardReading | None = None
         # live progress from the /ws observer, keyed by the prompt it
@@ -264,7 +301,8 @@ class ComfyProvider:
 
         version, used_gib, total_gib = parse_system_stats(stats)
         depth = parse_queue_depth(_get_json(self._base, "/queue"))
-        current, started_ms, last_id = parse_jobs(_get_json(self._base, "/api/jobs"))
+        current, started_ms, last = parse_jobs(_get_json(self._base, "/api/jobs"))
+        last_id = last.id if last is not None else None
         checkpoint = self._checkpoint_for(last_id)
         with self._lock:
             self._running = True
@@ -276,11 +314,18 @@ class ComfyProvider:
             self._card = state.CardReading(
                 used_gib, total_gib, time.monotonic(), stale=False
             )
-            if last_id is None:
-                # no jobs recorded (a fresh server) — nothing to name
-                self._last_job, self._last_job_id = None, None
-            elif checkpoint is not None:
-                self._last_job, self._last_job_id = checkpoint, last_id
+            if last is None:
+                # no terminal job recorded (a fresh server) — nothing
+                # to name, no outcome to report
+                (self._last_job, self._last_job_id, self._last_status,
+                 self._last_fail) = None, None, None, None
+            else:
+                if checkpoint is not None:
+                    self._last_job, self._last_job_id = checkpoint, last.id
+                self._last_status = last.status
+                self._last_fail = (
+                    f"{last.node}: {last.error}" if last.node and last.error
+                    else (last.error or last.node))
             self._settle_panel_state()
         self._emit()
 
@@ -296,9 +341,10 @@ class ComfyProvider:
             return None
 
     def _mark_stopped(self) -> None:
-        """Refused connection: the normal stopped state. `last_job`
-        survives — what ran before is still true — and drops on its own
-        when a restarted server's job list comes back empty."""
+        """Refused connection: the normal stopped state. The last-job
+        line and its outcome survive — what ran before is still true —
+        and drop on their own when a restarted server's job list comes
+        back empty."""
         self._running = False
         self._version = None
         self._job_id = None
@@ -367,6 +413,8 @@ class ComfyProvider:
                 job_started_ms=self._job_started_ms,
                 queue_depth=self._queue_depth,
                 last_job=self._last_job,
+                last_status=self._last_status,
+                last_fail=self._last_fail,
                 # the typed stop feedback outranks the poll's own error
                 last_error=self._note or self._last_error,
                 start_log=self._start_log,
