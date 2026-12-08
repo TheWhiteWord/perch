@@ -6,10 +6,12 @@ it using, and can I change that from here? It observes your inference servers
 and presses their buttons; it owns no state, no lifecycle logic, and it is
 never the only way to do anything.
 
-![perch — panel](assets/screenshots/panel.png)
-![perch — model inventory](assets/screenshots/panel-models.png)
+![perch — panel, both servers up, nothing loaded](assets/screenshots/panel.png)
+![perch — panel, a model loaded and a render running](assets/screenshots/panel-running.png)
 
-*(the tray ring shows total VRAM, the panel shows the rest.)*
+*(left: both servers up, nothing loaded — right: a model loaded and a
+ComfyUI render in flight. The tray ring shows total VRAM, the panel shows
+the rest.)*
 
 ## What it shows and does
 
@@ -20,7 +22,8 @@ never the only way to do anything.
   start, pause/resume, unload, preload, unload-all; every button pulses
   amber while its action is in flight.
 - **ComfyUI section** — start/stop/restart, the running job with cancel,
-  manual VRAM free, the ComfyUI UI and log one click away.
+  manual VRAM free, the ComfyUI UI and log one click away — and a render
+  cockpit of its own, detailed below.
 - **Honest failure surfaces** — typed refusals become button feedback ("no,
   because…"), degraded states (paused, unreachable) become amber banners,
   and a failed start links its captured log.
@@ -33,6 +36,30 @@ never the only way to do anything.
 What it is not: an inference server, a workflow engine, a model manager, or
 a supervisor. It has no opinion about what should be running — it shows what
 *is* running and lets you act.
+
+## ComfyUI: a render, watched end to end
+
+![perch — full panel, models expanded, a batch mid-render](assets/screenshots/panel-full.png)
+
+*(the models expander open, VRAM high, a batch mid-render with its queue
+dots, and the finished jobs recorded below.)*
+
+While a job runs, the section is its cockpit. A green job bar and a thin
+amber step bar fill together, with a live elapsed timer beside them. The
+running job can be cancelled outright — and when a whole batch is queued,
+that slot becomes cancel-the-batch. The batch itself renders as a row of
+dots: the job in progress carries a ring, and as jobs finish, each dot
+takes its final color — green for completed, red for failed or cancelled.
+
+Every finished job is recorded below the batch, newest first. A record
+freezes the bar in its final state: full green for a completed render,
+red for a failure, and a partial red bar for a cancelled one, matching
+the progress it had reached. Each record names the model that ran it and
+its last step count and duration. Failed jobs show only "failed" — the
+actual error appears on hover. Completed renders keep an icon that opens
+the output image in your default viewer. Records can be dismissed one by
+one or cleared together; the list shows a handful at a time and scrolls
+by whole entries, never half-cut.
 
 ## Requirements
 
