@@ -130,7 +130,11 @@ class PerchApp(Adw.Application):
         close.set_halign(Gtk.Align.END)
         close.set_valign(Gtk.Align.START)
         close.set_margin_top(4)
-        close.set_margin_end(4)
+        # the card sits 12px inside the window's end side (.panel's
+        # margin) — the button aligns with the CARD's edge, not the
+        # window's, or its outer half paints over the transparent
+        # shadow margin and reads as cut off
+        close.set_margin_end(16)
         close.connect("clicked", lambda *_: window.close())
 
         overlay = Gtk.Overlay()
