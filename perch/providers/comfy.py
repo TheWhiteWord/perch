@@ -17,9 +17,12 @@ server — and the two render differently.
 `vram_free` is the honest device-wide card reading (never
 `torch_vram_free` — cudaMallocAsync red herring on this box), and it
 is computed per request: fresh for as long as the server runs.
-Checkpoint residency is invisible upstream (Critical unknown 1): the
-last job's requested checkpoint is the ceiling, and it is labeled as
-requested, never as loaded.
+Checkpoint residency is invisible upstream (Critical unknown 1): a
+job record's checkpoint is the one its workflow *requested* — labeled
+as requested, never as loaded. The records list is server truth: the
+newest terminal jobs `/api/jobs` still remembers, newest first; what
+the panel adds is only what it observed of each render (the frozen
+bar) and a view-side dismissal set.
 
 Payloads are parsed into the contract types at the boundary; unused
 fields are discarded here and never reach the UI.
@@ -49,22 +52,12 @@ _POLL_CLOSED_S = 5.0  # tray-only
 _GIB = 1024**3
 
 # statuses a job may end with; `pending` rows have not run and must
-# never wear the "last job" label (live 2026-12-08: a pending row is
-# the newest in the list while a render holds the queue)
+# never appear as records (live 2026-12-08: a pending row is the
+# newest in the list while a render holds the queue)
 _TERMINAL = ("completed", "failed", "cancelled")
-
-
-@dataclass(frozen=True)
-class LastJob:
-    """The newest terminal job — the honest "last job". `error` is the
-    failed job's exception message (whitespace-collapsed; the banner
-    ellipsizes and the full text lives upstream), `node` the failing
-    node type. A cancelled job carries neither (live-verified)."""
-
-    id: str
-    status: str
-    node: str | None
-    error: str | None
+# how many terminal renders the snapshot carries — the records list
+# shows five before scrolling; the window leaves dismissal headroom
+_MAX_RECORDS = 10
 
 
 @dataclass(frozen=True)
@@ -94,38 +87,49 @@ def parse_queue_depth(payload: Any) -> int:
     return len(payload["queue_pending"])
 
 
-def parse_jobs(payload: Any) -> tuple[str | None, int | None, LastJob | None]:
+def parse_jobs(payload: Any) -> tuple[str | None, int | None, tuple]:
     """→ (current job id — the cancel target, its create_time in epoch
-    ms — the elapsed timer source, the newest *terminal* job). A
-    `pending` row is skipped: it has not run, so it is nobody's "last
-    job". List order is not relied on: create_time decides."""
-    current, last = None, None
-    current_t = last_t = -1
+    ms — the elapsed timer source, newest-terminal-first records).
+    `pending` rows are skipped: they have not run and are no one's
+    record. List order is not relied on: create_time decides."""
+    current, current_t = None, -1
     started: int | None = None
+    records = []
     for job in payload.get("jobs") or []:
         t = job.get("create_time", 0)
         status = job.get("status")
         if status == "in_progress":
             if t >= current_t:
                 current, current_t, started = job["id"], t, job.get("create_time")
-        elif status in _TERMINAL and t >= last_t:
-            last, last_t = _last_job(job), t
-    return current, started, last
+        elif status in _TERMINAL:
+            records.append((t, parse_job_record(job)))
+    records.sort(key=lambda pair: pair[0], reverse=True)
+    return current, started, tuple(rec for _t, rec in records[:_MAX_RECORDS])
 
 
-def _last_job(job: Any) -> LastJob:
-    """A terminal row → LastJob. Failed rows carry the full
-    `execution_error` (exception_message/exception_type/node_type,
-    live-verified 2026-12-08); cancelled and completed rows carry
-    none. The message is collapsed to one line — the notice is a
-    banner, and the full text lives in ComfyUI's own UI."""
+def parse_job_record(job: Any) -> state.JobRecord:
+    """A terminal row → the record's row truth. Failed rows carry the
+    full `execution_error` (exception_message/exception_type/
+    node_type, live-verified 2026-12-08); cancelled and completed rows
+    carry none. The message is collapsed to one line — the record is a
+    compact row and the full text lives in ComfyUI's own UI. A
+    completed render is fraction 1.0 by definition (sampling is done);
+    any other ending starts at 0.0 and is replaced by the last
+    progress the observer saw for that prompt."""
     err = job.get("execution_error") or {}
     message = " ".join(str(err.get("exception_message") or "").split())
-    return LastJob(
+    node = str(err["node_type"]) if err.get("node_type") else None
+    start, end = job.get("execution_start_time"), job.get("execution_end_time")
+    duration = int((end - start) / 1000) if start and end and end >= start else None
+    return state.JobRecord(
         id=str(job["id"]),
         status=str(job["status"]),
-        node=(str(err["node_type"]) if err.get("node_type") else None),
-        error=(message or None),
+        fraction=1.0 if job["status"] == "completed" else 0.0,
+        steps=None,
+        duration_s=duration,
+        model=None,
+        error=(f"{node}: {message}" if node and message
+               else (message or None)) if job["status"] == "failed" else None,
     )
 
 
@@ -196,17 +200,17 @@ class ComfyProvider:
         self._job_id: str | None = None
         self._job_started_ms: int | None = None
         self._queue_depth = 0
-        self._last_job: str | None = None
-        self._last_job_id: str | None = None  # whose detail was fetched
-        self._last_status: str | None = None  # the last job's terminal status
-        self._last_fail: str | None = None  # failed job's one-line cause
+        self._records: tuple = ()
         self._last_error: str | None = None
         self._card: state.CardReading | None = None
-        # live progress from the /ws observer, keyed by the prompt it
-        # belongs to; the snapshot carries it only while that prompt is
-        # the polled running job (see _emit)
-        self._progress: state.JobProgress | None = None
-        self._progress_pid: str | None = None
+        # last sampling progress the /ws observer saw, per prompt —
+        # the live view is the running prompt's entry, the frozen bar
+        # of a terminal record is its last one; bounded by insertion
+        self._observed: dict[str, state.JobProgress] = {}
+        self._observed_order: list[str] = []
+        # requested checkpoint per job id, from the detail fetch —
+        # pruned to the ids the records window still shows
+        self._models: dict[str, str | None] = {}
         # panel-own knowledge (executor-set, snapshot-borne):
         self._pending: state.Pending | None = None
         self._note: str | None = None  # typed stop feedback
@@ -301,9 +305,8 @@ class ComfyProvider:
 
         version, used_gib, total_gib = parse_system_stats(stats)
         depth = parse_queue_depth(_get_json(self._base, "/queue"))
-        current, started_ms, last = parse_jobs(_get_json(self._base, "/api/jobs"))
-        last_id = last.id if last is not None else None
-        checkpoint = self._checkpoint_for(last_id)
+        current, started_ms, records = parse_jobs(
+            _get_json(self._base, "/api/jobs"))
         with self._lock:
             self._running = True
             self._version = version
@@ -314,37 +317,48 @@ class ComfyProvider:
             self._card = state.CardReading(
                 used_gib, total_gib, time.monotonic(), stale=False
             )
-            if last is None:
-                # no terminal job recorded (a fresh server) — nothing
-                # to name, no outcome to report
-                (self._last_job, self._last_job_id, self._last_status,
-                 self._last_fail) = None, None, None, None
-            else:
-                if checkpoint is not None:
-                    self._last_job, self._last_job_id = checkpoint, last.id
-                self._last_status = last.status
-                self._last_fail = (
-                    f"{last.node}: {last.error}" if last.node and last.error
-                    else (last.error or last.node))
+            self._records = self._enrich(records)
             self._settle_panel_state()
         self._emit()
 
-    def _checkpoint_for(self, job_id: str | None) -> str | None:
-        """Detail fetch is cached per job id and best-effort: an id
-        evicted between list and detail (404) names nothing rather than
-        failing the whole poll."""
-        if job_id is None or job_id == self._last_job_id:
-            return self._last_job
+    def _enrich(self, records: tuple) -> tuple:
+        """Row truth + what perch observed, per record: the frozen
+        fraction and step count from the /ws observer (a completed
+        render is 1.0 by definition; an unobserved ending honestly
+        0.0), and the requested checkpoint from the detail fetch
+        (cached per id, best-effort: a 404 names nothing). Runs under
+        the lock from the poll thread."""
+        out = []
+        for rec in records:
+            model = self._model_for(rec.id)
+            obs = self._observed.get(rec.id)
+            fraction = (1.0 if rec.status == "completed"
+                        else obs.fraction if obs is not None else 0.0)
+            steps = ((obs.steps_done, obs.steps_total)
+                     if obs is not None and obs.steps_total else None)
+            out.append(state.JobRecord(
+                id=rec.id, status=rec.status, fraction=fraction,
+                steps=steps, duration_s=rec.duration_s,
+                model=model, error=rec.error))
+        shown = {rec.id for rec in records}
+        self._models = {jid: m for jid, m in self._models.items() if jid in shown}
+        return tuple(out)
+
+    def _model_for(self, job_id: str) -> str | None:
+        if job_id in self._models:
+            return self._models[job_id]
         try:
-            return parse_job_checkpoint(_get_json(self._base, f"/api/jobs/{job_id}"))
+            model = parse_job_checkpoint(
+                _get_json(self._base, f"/api/jobs/{job_id}"))
         except urllib.error.HTTPError:
-            return None
+            model = None  # evicted between list and detail: no name
+        self._models[job_id] = model
+        return model
 
     def _mark_stopped(self) -> None:
-        """Refused connection: the normal stopped state. The last-job
-        line and its outcome survive — what ran before is still true —
-        and drop on their own when a restarted server's job list comes
-        back empty."""
+        """Refused connection: the normal stopped state. The records
+        survive — what ran before is still true — and drop on their own
+        when a restarted server's job list comes back empty."""
         self._running = False
         self._version = None
         self._job_id = None
@@ -354,8 +368,8 @@ class ComfyProvider:
         self._card = None
 
     def _on_ws_text(self, message: str) -> None:
-        """One `/ws` text message → parsed progress fields. Only
-        `progress` (the current node's steps) and `progress_state`
+        """One `/ws` text message → the per-prompt observed progress.
+        Only `progress` (the current node's steps) and `progress_state`
         (all reporting nodes) carry render progress; the `status`
         broadcasts duplicate what the poll already reads. Events arrive
         up to a poll tick before `/api/jobs` shows the job, so they are
@@ -369,26 +383,34 @@ class ComfyProvider:
             if kind == "progress":
                 pid, value, max_ = parse_progress(event["data"])
                 with self._lock:
-                    fraction = (self._progress.fraction
-                                if self._progress_pid == pid else 0.0)
-                    self._progress = state.JobProgress(
-                        fraction=fraction, steps_done=value, steps_total=max_)
-                    self._progress_pid = pid
+                    prev = self._observed.get(pid)
+                    self._remember(pid, state.JobProgress(
+                        fraction=prev.fraction if prev else 0.0,
+                        steps_done=value, steps_total=max_))
             elif kind == "progress_state":
                 pid, fraction = parse_progress_state(event["data"])
                 with self._lock:
-                    steps_done, steps_total = (
-                        (self._progress.steps_done, self._progress.steps_total)
-                        if self._progress_pid == pid else (0, 0))
-                    self._progress = state.JobProgress(
+                    prev = self._observed.get(pid)
+                    self._remember(pid, state.JobProgress(
                         fraction=fraction,
-                        steps_done=steps_done, steps_total=steps_total)
-                    self._progress_pid = pid
+                        steps_done=prev.steps_done if prev else 0,
+                        steps_total=prev.steps_total if prev else 0))
             else:
                 return
         except (KeyError, TypeError, ValueError, json.JSONDecodeError):
             return
         self._emit()
+
+    def _remember(self, pid: str, progress: state.JobProgress) -> None:
+        """Store the prompt's freshest progress, bounded by insertion —
+        the tail of a long history costs the panel nothing."""
+        if pid in self._observed:
+            self._observed_order.remove(pid)
+        self._observed[pid] = progress
+        self._observed_order.append(pid)
+        while len(self._observed_order) > 16:
+            oldest = self._observed_order.pop(0)
+            self._observed.pop(oldest, None)
 
     def _settle_panel_state(self) -> None:
         """Panel-own feedback settles against the observed state, under
@@ -412,19 +434,16 @@ class ComfyProvider:
                 job_id=self._job_id,
                 job_started_ms=self._job_started_ms,
                 queue_depth=self._queue_depth,
-                last_job=self._last_job,
-                last_status=self._last_status,
-                last_fail=self._last_fail,
+                records=self._records,
                 # the typed stop feedback outranks the poll's own error
                 last_error=self._note or self._last_error,
                 start_log=self._start_log,
                 pending=self._pending,
-                # progress shows only for the polled running job —
+                # the live view is the running prompt's own entry —
                 # events for any other prompt (a stale render, a
                 # foreign submission) never reach the UI
-                progress=(self._progress
-                          if self._running and self._progress_pid == self._job_id
-                          else None),
+                progress=(self._observed.get(self._job_id)
+                          if self._running and self._job_id else None),
             )
             card = self._card
         cb = self._on_update

@@ -144,8 +144,9 @@ POST /api/jobs/cancel {"job_ids": [...]}   → batch; same mechanics per id
 POST /interrupt {"prompt_id": ...}        → legacy untargeted/targeted interrupt
 ```
 
-**No pause exists** (source-verified 0.34.2): no route, no status, no
-mechanism — a panel must not invent one client-side.
+**No pause exists** (source-verified 0.34.2, confirmed against all
+reachable upstream history): no route, no status, no mechanism — a
+panel must not invent one client-side.
 
 ### Job outcomes — failure (live 2026-12-08)
 
@@ -169,7 +170,10 @@ failed row (list, live — a 2048² latent OOM):
 - **The list row carries the full `execution_error`** — a 1 Hz poll
   sees a failure with zero extra requests, for every submission type
   including browser jobs. A `cancelled` row carries none (a cancel is
-  not an error).
+  not an error). Terminal rows also carry `execution_start_time`/
+  `execution_end_time` (live-verified on completed, failed and
+  cancelled rows) — the record's run duration; a cancelled-pending job
+  is dequeued and never becomes a row at all.
 - **The WS `execution_error` event reaches no socket for client_id-less
   jobs**: `execution.add_message` sends only when
   `server.client_id is not None or broadcast`, and the error message is

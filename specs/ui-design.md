@@ -28,35 +28,46 @@ handoff that was cut short), so implementers do not have to parse its JS.
    - **ComfyUI:** indicator light + queue dots; the same power-toggle
      pattern (Start when stopped, Stop when running); then restart, cancel
      current job — shown only while a job runs — free VRAM, open ComfyUI;
-     and a collapsed "More" expander (render progress while a job runs,
-     the last-job line + the version line). The section carries
-     in-section notices, one at a time by priority: amber for a
-     live-but-broken server (HTTP answer from something that is not a
-     healthy ComfyUI) or a failed panel-initiated start (the notice's
-     link opens the captured start log — the only why-did-it-fail
-     surface); red for a render that did not complete — the newest
-     terminal job failed (body = the upstream exception, one line,
-     e.g. "render failed: KSampler: Allocation on device 0 would exceed
-     allowed memory") or was cancelled by any client ("render
-     cancelled"; same red line, the message says which). Completed
-     renders stay silent — success is the norm. The outcome hides
-     while a new job runs, is replaced when a newer job ends, and
-     survives a server stop like the last-job line does.
+     and a collapsed "More" expander (render progress while a job
+     runs, the render records list, the version line). The section
+     carries an in-section amber notice for the two server states that
+     need explaining: a live-but-broken server (HTTP answer from
+     something that is not a healthy ComfyUI) and a failed
+     panel-initiated start (the notice's link opens the captured start
+     log). Render outcomes live in the records list, not the section
+     body.
 3. **Detail layers (expand = a decision).**
    - Models: per-model icon chips — loaded = green fill, starting = amber
      pulsing, idle = neutral, all dimmed when swap is down; click a chip =
      preload or unload intent. The swap version renders as a dim line under
      the chips.
-   - ComfyUI "More": while a job runs — the render-progress block: a green
-     job bar (sampling work done across the job's samplers) with a thin
-     amber step bar under it (the current sampler's steps, e.g. 12/20) and
-     a dim "step 12/20 · 3:42" line. The bars appear only while the /ws
-     observer actually receives this job's events (client_id-less
-     submissions — comfy-mcp/agents; browser-submitted jobs keep private
-     progress and degrade to the elapsed line alone, never a faked bar);
-     the elapsed line always shows while a job runs. Then the last-job
-     line, honestly labeled ("last job used X"), plus the ComfyUI version
-     as a dim line.
+   - ComfyUI "More" has two render surfaces.
+     Live, while a job runs: the render-progress block — a green job
+     bar (sampling work done across the job's samplers) with a thin
+     amber step bar under it (the current sampler's steps, e.g. 12/20)
+     and a dim "step 12/20 · 3:42" line. The bars appear only while
+     the /ws observer actually receives this job's events
+     (client_id-less submissions — comfy-mcp/agents; browser-submitted
+     jobs keep private progress and degrade to the elapsed line
+     alone, never a faked bar); the elapsed line always shows while a
+     job runs.
+     Terminal, always: the render records list — every render the
+     server still remembers (`/api/jobs` terminal rows), newest on
+     top, older ones pushed down. Each record is an object composed
+     of: the frozen bar (green = completed — full by definition;
+     red = failed or cancelled — frozen at the last progress the
+     observer saw, honestly empty when none was seen), the last step
+     count seen (e.g. "12/20 steps", omitted when unknown), the run
+     duration from the row's execution times, the requested checkpoint,
+     and — failures only — the upstream exception as a red one-line
+     message attached to the record (completed green already says
+     success). A per-record X hides that record; a "clear" link hides
+     them all — dismissal is view state over server truth, never a
+     panel-owned log: a ComfyUI restart empties the list for real.
+     Five records fit before the list scrolls. No pause state exists
+     upstream (0.34.2 has no pause mechanism — verified live and
+     source) and none is invented client-side. Then the ComfyUI
+     version as a dim line.
    - Version lives in the detail layer, one click away: it is reference
      info, not state. The open-UI buttons are the single link to each
      server's own log surface — a separate "logs" link would duplicate
@@ -117,7 +128,7 @@ the design — no surface asks for it.
 | Crash line + logs link | `/api/metrics/activity` `error_msg` / `logData` SSE / `/logs` |
 | Model chips (which, loaded/starting) | `/v1/models` inventory + `status.value`; starting state via `/running`/SSE |
 | ComfyUI light + queue dots | `:8188` port / `/system_stats`; `/queue` depth |
-| ComfyUI render-outcome notice (failed/cancelled) | `/api/jobs` newest terminal row — `status` + `execution_error` (exception message, node type); the poll sees failures for every submission type, the WS `execution_error` event reaches no socket for client-less jobs |
+| ComfyUI render records (More expander) | `/api/jobs` terminal rows, newest first — `status`, `execution_error`, run duration (`execution_start/end_time`); frozen bar + steps from the /ws observer's per-prompt store, checkpoint from the per-id detail fetch; X/clear are view-side dismissal |
 | ComfyUI render progress (More expander) | `/ws` `progress`/`progress_state` broadcast for client_id-less submissions — job bar = summed sampler steps, step bar = current sampler; elapsed from `/api/jobs` `create_time` |
 | Last-job line | `/api/jobs` + `/api/jobs/{id}` workflow — labeled "last used" |
 | Cancel button (while a job runs) | current job id from `/api/jobs` → `POST /api/jobs/{id}/cancel` |

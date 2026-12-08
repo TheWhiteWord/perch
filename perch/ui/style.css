@@ -168,6 +168,31 @@ amber step bar under it — life and shield */
   background-color: @warning_color;
 }
 
+/* record bars in the comfy "More" list: frozen at the render's last
+state — green completed, red failed/cancelled */
+.pbar.rec trough {
+  min-height: 6px;
+}
+.pbar.rec.ok trough highlight {
+  background-color: @success_color;
+}
+.pbar.rec.err trough highlight {
+  background-color: @error_color;
+}
+.rec-x {
+  min-width: 18px;
+  min-height: 18px;
+  padding: 0;
+  opacity: 0.55;
+}
+.rec-x:hover {
+  opacity: 1.0;
+}
+.rec-err {
+  font-size: x-small;
+  color: @error_color;
+}
+
 /* ring center reading */
 .card-value {
   font-size: 19px;

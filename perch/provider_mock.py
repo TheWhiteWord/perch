@@ -4,7 +4,7 @@
 `normal, preloading, down, paused, crash, render`, `comfy-starting`,
 `comfy-start-failed`, or `comfy-failed` (dev-only cells, reachable
 only here: the pending-action window, the failed-start log link, and
-the failed-render red notice).
+the records list with failed/cancelled/completed objects).
 
 States mirror the approved mockup (`specs/perch_approach_b_final_candidate.html`)
 with the real 7-model inventory. VRAM numbers stand in for what the two
@@ -49,22 +49,30 @@ def _models(loaded=(), starting=()):
     )
 
 
-def _comfy(running=True, job=None, depth=0, last="sdxl-base",
-           started=None, progress=None, last_status=None, last_fail=None):
+def _comfy(running=True, job=None, depth=0, started=None, progress=None,
+           records=()):
     return state.ComfySnapshot(
         running=running,
         version="0.34.2" if running else None,
         job_id=job,
         job_started_ms=started,
         queue_depth=depth,
-        last_job=last if running else None,
-        last_status=last_status,
-        last_fail=last_fail,
+        records=records,
         last_error=None,
         start_log=None,
         pending=None,
         progress=progress,
     )
+
+
+_MODEL = "SDXL/JuggernautXL.safetensors"
+
+
+def _record(rid, status, fraction=1.0, steps=(20, 20), duration_s=84,
+            model=_MODEL, error=None):
+    return state.JobRecord(
+        id=rid, status=status, fraction=fraction, steps=steps,
+        duration_s=duration_s, model=model, error=error)
 
 
 def _state(name: str) -> state.Snapshot:
@@ -119,7 +127,7 @@ def _state(name: str) -> state.Snapshot:
                 version="v279", last_error="glm46v-vision failed to start",
                 pending=None,
             ),
-            comfy=_comfy(running=False, last=None),
+            comfy=_comfy(running=False),
         )
     elif name == "render":
         snap = state.Snapshot(
@@ -129,10 +137,15 @@ def _state(name: str) -> state.Snapshot:
                 models=_models(loaded=("qwen-27B-IQ4", "embedding")),
                 version="v279", last_error=None, pending=None,
             ),
-            comfy=_comfy(job="job-7c1e", depth=2,
+            comfy=_comfy(job="job-7c1f", depth=2,
                          started=int(time.time() * 1000) - 12_000,
                          progress=state.JobProgress(
-                             fraction=0.62, steps_done=12, steps_total=20)),
+                             fraction=0.62, steps_done=12, steps_total=20),
+                         records=(
+                             _record("job-7c1d", "completed", duration_s=84),
+                             _record("job-7c1c", "completed", duration_s=79,
+                                     steps=(12, 12)),
+                         )),
         )
     elif name == "comfy-starting":
         snap = state.Snapshot(
@@ -144,8 +157,7 @@ def _state(name: str) -> state.Snapshot:
             ),
             comfy=state.ComfySnapshot(
                 running=False, version=None, job_id=None,
-                job_started_ms=None, queue_depth=0,
-                last_job=None, last_status=None, last_fail=None,
+                job_started_ms=None, queue_depth=0, records=(),
                 last_error=None, start_log=None,
                 pending=state.Pending.STARTING, progress=None,
             ),
@@ -159,11 +171,15 @@ def _state(name: str) -> state.Snapshot:
                 models=_models(loaded=("qwen-27B-IQ4", "embedding")),
                 version="v279", last_error=None, pending=None,
             ),
-            comfy=_comfy(
-                last_status="failed",
-                last_fail="KSampler: Allocation on device 0 would exceed "
-                          "allowed memory. (out of memory)",
-            ),
+            comfy=_comfy(records=(
+                _record("job-7c1e", "failed", fraction=0.62, steps=(12, 20),
+                        duration_s=41,
+                        error="KSampler: Allocation on device 0 would "
+                              "exceed allowed memory. (out of memory)"),
+                _record("job-7c1d", "cancelled", fraction=0.45,
+                        steps=(9, 20), duration_s=23),
+                _record("job-7c1c", "completed", duration_s=79, steps=(12, 12)),
+            )),
         )
     elif name == "comfy-start-failed":
         # dev-only: a panel-initiated start that timed out — the
@@ -177,8 +193,7 @@ def _state(name: str) -> state.Snapshot:
             ),
             comfy=state.ComfySnapshot(
                 running=False, version=None, job_id=None,
-                job_started_ms=None, queue_depth=0,
-                last_job=None, last_status=None, last_fail=None,
+                job_started_ms=None, queue_depth=0, records=(),
                 last_error=None,
                 start_log="~/.local/state/perch/comfyui.log",
                 pending=None, progress=None,

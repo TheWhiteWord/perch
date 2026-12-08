@@ -1,22 +1,28 @@
 """The ComfyUI section: light + queue dots, the same power-toggle pattern
 (Start when stopped, Stop when running), restart, cancel (shown only
 while a job runs), free VRAM, open ComfyUI, the collapsed "More"
-expander (render progress while a job runs — the green job bar with
-the thin amber step bar under it and the elapsed line, all live from
-the /ws observer; elapsed alone when the job's progress is private to
-its submitting client — plus last-job line + version), an in-section
-amber notice for the two server states that need explaining (a
-live-but-broken server and a failed panel-initiated start, linking to
-the captured log), and a red notice for a render that did not
-complete: the newest terminal job failed (with the upstream exception
-as the body) or was cancelled (by the panel or by any client — the
-message says which)."""
+expander, and an in-section amber notice for the two server states
+that need explaining (a live-but-broken server, a failed
+panel-initiated start linking to the captured log).
+
+The "More" expander holds the two render surfaces. Live, while a job
+runs: the green job bar with the thin amber step bar under it and the
+elapsed line, all from the /ws observer (elapsed alone when the job's
+progress is private to its submitting client). Terminal: the records
+list — every render the server still remembers, newest on top, as
+objects composed of the frozen bar (green = completed, red = failed
+or cancelled), the last steps seen, the run duration, the requested
+checkpoint, and — failures only — the upstream exception attached to
+the record. Five records fit; past that the list scrolls. The per-row
+X and the clear button hide records (view state over server truth —
+a ComfyUI restart empties the list for real). No pause state exists:
+upstream has no pause mechanism, and none is invented."""
 
 from __future__ import annotations
 
 import time
 
-from gi.repository import Gtk
+from gi.repository import Gtk, Pango
 
 from perch import intents, state
 from perch.ui.banners import banner
@@ -101,10 +107,38 @@ class ComfySection(Gtk.Box):
         self._progress_line.set_halign(Gtk.Align.START)
         self._progress_box.append(self._progress_line)
         more.append(self._progress_box)
-        self._last_job = Gtk.Label(label="")
-        self._last_job.add_css_class("detail")
-        self._last_job.set_halign(Gtk.Align.START)
-        more.append(self._last_job)
+        # render records, newest first: server truth (`/api/jobs`
+        # terminal rows) plus what the panel observed of each render —
+        # the X and the clear button only hide rows (view state); the
+        # list itself is never panel-owned
+        self._dismissed = set()
+        self._last_snap = None
+        records_area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        header = Gtk.Box(spacing=8)
+        title = Gtk.Label(label="recent renders")
+        title.add_css_class("detail")
+        title.set_halign(Gtk.Align.START)
+        header.append(title)
+        header.append(Gtk.Box(hexpand=True))
+        self._clear_records = Gtk.Button.new_with_label("clear")
+        self._clear_records.add_css_class("flat")
+        self._clear_records.add_css_class("link")
+        self._clear_records.set_has_frame(False)
+        self._clear_records.set_tooltip_text("Hide every record")
+        self._clear_records.connect("clicked", lambda *_: self._clear_clicked())
+        header.append(self._clear_records)
+        records_area.append(header)
+        self._records_scroll = Gtk.ScrolledWindow()
+        self._records_scroll.set_policy(
+            Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        self._records_scroll.set_propagate_natural_height(True)
+        # five records fit before the list starts to scroll
+        self._records_scroll.set_max_content_height(272)
+        self._records_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self._records_scroll.set_child(self._records_box)
+        records_area.append(self._records_scroll)
+        more.append(records_area)
+        self._records_area = records_area
         self._version = Gtk.Label(label="ComfyUI")
         self._version.add_css_class("detail")
         self._version.set_halign(Gtk.Align.START)
@@ -149,23 +183,6 @@ class ComfySection(Gtk.Box):
                 link_tooltip="Open the captured start log",
             ))
             self._enabled["start_log"] = True
-        elif not busy and snap.last_status == "failed":
-            # the newest terminal job died — the red line, with the
-            # upstream exception as the body (a failed render is never
-            # allowed to read as a completed one). Hidden while a new
-            # job runs; replaced when a newer job ends. Like the
-            # last-job line, the outcome survives a server stop —
-            # what ran before is still true
-            self._notice.append(banner(
-                "err", "perch-warning-symbolic",
-                f"render failed: {snap.last_fail or 'unknown error'}",
-            ))
-        elif not busy and snap.last_status == "cancelled":
-            # same red line for a cancelled render — the message says
-            # which of the two it is
-            self._notice.append(banner(
-                "err", "perch-cancel-symbolic", "render cancelled",
-            ))
         else:
             self._enabled["start_log"] = False
 
@@ -192,12 +209,8 @@ class ComfySection(Gtk.Box):
         set_dimmed(self._open_ui, stopped)
 
         self._set_progress(snap, busy)
-
-        if snap.last_job:
-            self._last_job.set_text(f"last job used {snap.last_job}")
-            self._last_job.set_visible(True)
-        else:
-            self._last_job.set_visible(False)
+        self._last_snap = snap
+        self._render_records()
         self._version.set_text(f"ComfyUI {snap.version}" if snap.version else "ComfyUI")
         self._acks.settle(snap)
         # an in-flight action pulses the section light amber until a
@@ -251,6 +264,90 @@ class ComfySection(Gtk.Box):
         m, s = divmod(rem, 60)
         return (f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}")
 
+    def _render_records(self) -> None:
+        """The records list: newest terminal render on top, older ones
+        pushed down; the X and the clear button hide ids (view state —
+        the list itself is what the server still remembers)."""
+        snap = self._last_snap
+        for child in self._children(self._records_box):
+            self._records_box.remove(child)
+        visible = [rec for rec in snap.records
+                   if rec.id not in self._dismissed]
+        self._records_area.set_visible(bool(visible))
+        self._clear_records.set_visible(len(visible) > 1)
+        for rec in visible:
+            self._records_box.append(self._record_row(rec))
+
+    def _record_row(self, rec: state.JobRecord) -> Gtk.Box:
+        """One terminal render as an object: the frozen bar (green =
+        completed, red = failed/cancelled), last steps, run duration,
+        the requested checkpoint, and — failures only — the upstream
+        exception attached to the record."""
+        row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        bar_row = Gtk.Box(spacing=6)
+        bar = Gtk.ProgressBar()
+        bar.set_fraction(min(rec.fraction, 1.0))
+        bar.add_css_class("pbar")
+        bar.add_css_class("rec")
+        bar.add_css_class("ok" if rec.status == "completed" else "err")
+        bar.set_hexpand(True)
+        bar_row.append(bar)
+        dismiss = Gtk.Button()
+        dismiss.set_icon_name("perch-close-symbolic")
+        dismiss.add_css_class("flat")
+        dismiss.add_css_class("rec-x")
+        dismiss.set_has_frame(False)
+        dismiss.set_tooltip_text("Hide this record")
+        dismiss.connect("clicked", lambda *_: self._dismiss(rec.id))
+        bar_row.append(dismiss)
+        row.append(bar_row)
+
+        info = self._fmt_duration(rec.duration_s)
+        parts = []
+        if rec.steps is not None:
+            parts.append(f"{rec.steps[0]}/{rec.steps[1]} steps")
+        if info is not None:
+            parts.append(info)
+        if rec.model is not None:
+            parts.append(rec.model)
+        label = Gtk.Label(label=" · ".join(parts) if parts else rec.status)
+        label.add_css_class("detail")
+        label.set_halign(Gtk.Align.START)
+        label.set_ellipsize(Pango.EllipsizeMode.END)
+        label.set_tooltip_text(rec.model or rec.status)
+        row.append(label)
+
+        if rec.error is not None:
+            error = Gtk.Label(label=f"{rec.status}: {rec.error}")
+            error.add_css_class("rec-err")
+            error.set_halign(Gtk.Align.START)
+            error.set_ellipsize(Pango.EllipsizeMode.END)
+            error.set_tooltip_text(rec.error)
+            row.append(error)
+        return row
+
+    def _dismiss(self, job_id: str) -> None:
+        self._dismissed.add(job_id)
+        self._render_records()
+
+    def _clear_clicked(self) -> None:
+        snap = self._last_snap
+        if snap is not None:
+            self._dismissed.update(rec.id for rec in snap.records)
+        self._render_records()
+
+    @staticmethod
+    def _fmt_duration(seconds: int | None) -> str | None:
+        """Run duration from the row's execution times — static, so no
+        ticking: under a minute reads as seconds."""
+        if seconds is None:
+            return None
+        if seconds < 60:
+            return f"{seconds}s"
+        h, rem = divmod(seconds, 3600)
+        m, s = divmod(rem, 60)
+        return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
     def _power_clicked(self) -> None:
         if self._stopped:
             self._fire_ack(
@@ -292,11 +389,16 @@ class ComfySection(Gtk.Box):
         self._on_intent(intent, enabled)
 
     @staticmethod
-    def _children(box: Gtk.Box):
+    def _children(box: Gtk.Box) -> list:
+        """The box's children as a list — a generator breaks under
+        remove-while-iterating (an unparented child has no siblings,
+        so the walk stops after the first removal)."""
+        children = []
         child = box.get_first_child()
         while child is not None:
-            yield child
+            children.append(child)
             child = child.get_next_sibling()
+        return children
 
     def _toggle(self) -> None:
         reveal = not self._revealer.get_reveal_child()

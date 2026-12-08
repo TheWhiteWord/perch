@@ -88,15 +88,34 @@ class JobProgress:
 
 
 @dataclass(frozen=True)
+class JobRecord:
+    """A terminal render, as the records list shows it.
+
+    Upstream row truth: status, run duration, and (failed only) the
+    one-line exception. `fraction` is the last sampling progress the
+    /ws observer saw for this prompt — a completed render is 1.0 by
+    definition, an unobserved cancelled/failed one honestly 0.0 — and
+    `steps` the last step count seen (None when the job's progress was
+    private to its submitter). `model` is the checkpoint the workflow
+    requested, fetched from the job detail; None until it lands."""
+
+    id: str
+    status: str  # completed | failed | cancelled
+    fraction: float  # 0..1
+    steps: tuple[int, int] | None  # (done, total) when observed
+    duration_s: int | None  # execution_end_time - execution_start_time
+    model: str | None
+    error: str | None  # failed only, one line ("node: message")
+
+
+@dataclass(frozen=True)
 class ComfySnapshot:
     running: bool
     version: str | None  # from /system_stats comfyui_version, when up
     job_id: str | None  # current running job — the cancel target
     job_started_ms: int | None  # the running job's create_time (epoch ms)
     queue_depth: int  # pending queue — the depth dots
-    last_job: str | None  # checkpoint of the last job — "last job used X"
-    last_status: str | None  # the last job's terminal status — drives the red notice
-    last_fail: str | None  # failed job's one-line cause ("node: message") — the notice body
+    records: tuple[JobRecord, ...]  # newest terminal renders first
     last_error: str | None  # live-but-broken: HTTP errors from a running server
     start_log: str | None  # captured log of a failed panel-initiated start
     pending: Pending | None
