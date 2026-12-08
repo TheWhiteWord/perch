@@ -30,6 +30,9 @@ from __future__ import annotations
 
 import time
 
+import math
+
+import cairo
 from gi.repository import GLib, Gtk, Pango
 
 from perch import intents, state
@@ -38,6 +41,39 @@ from perch.ui.buttons import AckTracker, icon_button, set_dimmed, set_icon
 from perch.ui.lights import indicator_light, update_light
 
 _SECTION_ICON = "perch-image-symbolic"
+_RING_PX = 13  # 1px stroke, 2px breathing space, 7px dot, mirrored
+
+
+class _RingDot(Gtk.Overlay):
+    """The running dot's ring, drawn rather than a CSS border. The
+    renderer cuts a border into four pieces; when the radius makes
+    the shape a circle those pieces meet exactly at the cardinal
+    points and their antialiased edges double-brighten at each meet.
+    One stroked circle path has no joins at all. The stroke colour
+    still lives in the stylesheet (.b-ring's color, inherited)."""
+
+    def __init__(self, dot: Gtk.Widget):
+        super().__init__()
+        self.add_css_class("b-ring")
+        self.set_halign(Gtk.Align.CENTER)
+        self.set_valign(Gtk.Align.CENTER)
+        area = Gtk.DrawingArea()
+        area.set_content_width(_RING_PX)
+        area.set_content_height(_RING_PX)
+        area.set_draw_func(self._draw)
+        self.set_child(area)
+        dot.set_halign(Gtk.Align.CENTER)
+        dot.set_valign(Gtk.Align.CENTER)
+        self.add_overlay(dot)
+
+    @staticmethod
+    def _draw(area: Gtk.DrawingArea, cr: cairo.Context,
+              width: int, height: int) -> None:
+        cr.set_line_width(1.0)
+        rgba = area.get_color()
+        cr.set_source_rgba(rgba.red, rgba.green, rgba.blue, rgba.alpha)
+        cr.arc(width / 2, height / 2, width / 2 - 0.5, 0, 2 * math.pi)
+        cr.stroke()
 
 
 class ComfySection(Gtk.Box):
@@ -363,12 +399,7 @@ class ComfySection(Gtk.Box):
         inner.add_css_class(status)
         if dot.status != "running":
             return inner
-        ring = Gtk.Box()
-        ring.add_css_class("b-ring")
-        ring.set_halign(Gtk.Align.CENTER)
-        ring.set_valign(Gtk.Align.CENTER)
-        ring.append(inner)
-        return ring
+        return _RingDot(inner)
 
     @staticmethod
     def _elapsed(started_ms: int | None) -> str | None:
