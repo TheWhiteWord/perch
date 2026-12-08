@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from gi.repository import Gtk
 
-# on = green filled, idle = hollow, warn = amber, err = red, busy = green
-# with a slow pulse (the only animation), starting = amber pulse
-_KINDS = ("on", "idle", "warn", "err", "busy", "starting")
+# on = green filled (models in memory / job rendering), up = hollow green
+# (server up, nothing loaded), idle = hollow, warn = amber, err = red
+# (server down), busy = green with a slow pulse (the only animation),
+# starting = amber pulse
+_KINDS = ("on", "up", "idle", "warn", "err", "busy", "starting")
 
 
 def indicator_light(kind: str) -> Gtk.Box:

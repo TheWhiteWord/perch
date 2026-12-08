@@ -74,6 +74,9 @@ class SwapSection(Gtk.Box):
         any_loaded = any(m.state is state.ModelLoadState.LOADED for m in snap.models)
         self._paused = snap.paused
 
+        # the light reads the server, the load, or the trouble:
+        # red = down, amber = paused or empty-with-error, solid green
+        # = models in memory, green ring = up with nothing loaded
         if down:
             update_light(self._light, "err")
         elif snap.paused:
@@ -83,7 +86,7 @@ class SwapSection(Gtk.Box):
         elif any_loaded:
             update_light(self._light, "on")
         else:
-            update_light(self._light, "idle")
+            update_light(self._light, "up")
 
         # power toggle: the single home of the daemon lifecycle pair
         set_icon(self._power, "perch-start-symbolic" if down else "perch-stop-symbolic")

@@ -85,9 +85,15 @@ class Panel(Gtk.Box):
         self._comfy.update(snap.comfy)
 
     def _swap_banners(self, snap: state.SwapSnapshot):
+        # a down server is a normal state, not an event: the red light
+        # and the Start button say it, and a banner would beg for an
+        # action the panel does not offer. Banners are for what needs
+        # explaining while the server is up (there is no separate
+        # request-failed-while-up signal today: intents fired while
+        # down are dimmed no-ops)
         if not snap.reachable:
-            yield banner("err", "perch-unreachable-symbolic", "swap unreachable")
-        elif snap.paused:
+            return
+        if snap.paused:
             yield banner("warn", "perch-paused-banner-symbolic", "inference stopped")
         elif snap.last_error and not any(
             m.state is state.ModelLoadState.LOADED for m in snap.models

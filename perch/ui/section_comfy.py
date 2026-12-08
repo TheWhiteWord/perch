@@ -93,16 +93,19 @@ class ComfySection(Gtk.Box):
         busy = snap.job_id is not None
         broken = snap.running and snap.last_error is not None
 
+        # same light language as swap: red = down, amber = starting or
+        # live-but-broken, solid green pulse = a job rendering, green
+        # ring = up and idle
         if snap.pending is state.Pending.STARTING:
             update_light(self._light, "starting")
         elif stopped:
-            update_light(self._light, "idle")
+            update_light(self._light, "err")
         elif broken:
             update_light(self._light, "warn")
         elif busy:
             update_light(self._light, "busy")
         else:
-            update_light(self._light, "on")
+            update_light(self._light, "up")
 
         for child in self._children(self._notice):
             self._notice.remove(child)
