@@ -383,11 +383,23 @@ class BatchTests(unittest.TestCase):
         done = state.JobRecord(
             id=first.id, status="completed", fraction=1.0,
             steps=None, duration_s=42, model=None, error=None)
+        done2 = state.JobRecord(
+            id=second.id, status="completed", fraction=1.0,
+            steps=None, duration_s=7, model=None, error=None)
         p._batch = batch
         batch = p._update_batch(
             (state.JobDot(second.id, "running"),), (done,))
         self.assertEqual([(d.id, d.status) for d in batch],
                          [(first.id, "completed"), (second.id, "running")])
-        # drain: nothing live left — the box disappears, bars go grey
+        # drain: nothing live left — the all-settled row lingers as
+        # the batch's summary, then the box disappears for good
         p._batch = batch
-        self.assertEqual(p._update_batch((), (done,)), ())
+        drained = p._update_batch((), (done, done2))
+        self.assertEqual([(d.id, d.status) for d in drained],
+                         [(first.id, "completed"),
+                          (second.id, "completed")])
+        # the linger expires: the box goes, the bars stay grey
+        p._batch = drained
+        p._drained_at -= 10
+        self.assertEqual(p._update_batch((), (done, done2)), ())
+        self.assertIsNone(p._drained_at)

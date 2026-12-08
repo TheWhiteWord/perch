@@ -58,6 +58,9 @@ _TERMINAL = ("completed", "failed", "cancelled")
 # how many terminal renders the snapshot carries — the records list
 # shows five before scrolling; the window leaves dismissal headroom
 _MAX_RECORDS = 10
+# how long a fully drained batch keeps its all-settled box on screen —
+# the batch's summary moment, then it goes
+_BATCH_LINGER_S = 6.0
 
 
 @dataclass(frozen=True)
@@ -243,9 +246,13 @@ class ComfyProvider:
         # of a terminal record is its last one; bounded by insertion
         self._observed: dict[str, state.JobProgress] = {}
         self._observed_order: list[str] = []
+        # the live batch as the queue box shows it, plus when it
+        # finished draining — the all-settled box lingers from that
+        # stamp, then goes
+        self._batch: tuple[state.JobDot, ...] = ()
+        self._drained_at: float | None = None
         # requested checkpoint per job id, from the detail fetch —
         # pruned to the ids the records window still shows
-        self._batch: tuple[state.JobDot, ...] = ()
         self._details: dict[str, tuple[str | None,
                                        tuple[str, str, str] | None]] = {}
         # panel-own knowledge (executor-set, snapshot-borne):
@@ -365,10 +372,11 @@ class ComfyProvider:
         """The queue box's truth: the batch as it drains. Live rows
         join by id (a submit mid-batch is part of the batch); a
         member that finishes keeps its dot — settled to its terminal
-        colour from the records list — until the batch fully drains;
-        then the box disappears and the next queue starts fresh.
-        Order is submission order: oldest first, the running dot
-        wherever its turn is."""
+        colour from the records list. Once nothing is left to run the
+        settled dots linger as the batch's summary, then the box
+        disappears and the next queue starts fresh. Order is
+        submission order: oldest first, the running dot wherever its
+        turn is."""
         settled = {rec.id: rec.status for rec in records}
         known = {d.id for d in self._batch}
         live_status = {d.id: d.status for d in live}
@@ -382,8 +390,19 @@ class ComfyProvider:
             # cancel leaves no history row) — its dot drops out
         out.extend(d for d in live if d.id not in known)
         batch = tuple(out)
-        if not any(d.status in ("running", "pending") for d in batch):
-            return ()  # drained: grey bars, no box
+        if not batch:
+            self._drained_at = None
+            return ()
+        if any(d.status in ("running", "pending") for d in batch):
+            self._drained_at = None
+            return batch
+        # drained: the all-settled row lingers as the batch's summary
+        # (a submit mid-linger simply makes it live again), then goes
+        if self._drained_at is None:
+            self._drained_at = time.monotonic()
+        if time.monotonic() - self._drained_at >= _BATCH_LINGER_S:
+            self._drained_at = None
+            return ()
         return batch
 
     def _enrich(self, records: tuple) -> tuple:
@@ -439,8 +458,10 @@ class ComfyProvider:
         self._last_error = None
         self._card = None
         # the batch dies with the server — whatever ran is in the
-        # records, the queue behind it is gone
+        # records, the queue behind it is gone; no linger for a dead
+        # server
         self._batch = ()
+        self._drained_at = None
 
     def _on_ws_text(self, message: str) -> None:
         """One `/ws` text message → the per-prompt observed progress.
