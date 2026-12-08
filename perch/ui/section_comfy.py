@@ -129,12 +129,17 @@ class ComfySection(Gtk.Box):
         header.append(self._clear_records)
         records_area.append(header)
         self._records_scroll = Gtk.ScrolledWindow()
+        self._records_scroll.add_css_class("records-scroll")
         self._records_scroll.set_policy(
             Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         self._records_scroll.set_propagate_natural_height(True)
         # five records fit before the list starts to scroll
         self._records_scroll.set_max_content_height(272)
         self._records_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        # keep every row's X clear of the scrollbar — the gutter owns
+        # the right edge, the same margin language as the panel-close
+        # button that overlays the card
+        self._records_box.set_margin_end(10)
         self._records_scroll.set_child(self._records_box)
         records_area.append(self._records_scroll)
         more.append(records_area)

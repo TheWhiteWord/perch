@@ -179,6 +179,9 @@ def _state(name: str) -> state.Snapshot:
                 _record("job-7c1d", "cancelled", fraction=0.45,
                         steps=(9, 20), duration_s=23),
                 _record("job-7c1c", "completed", duration_s=79, steps=(12, 12)),
+                _record("job-7c1b", "completed", duration_s=84),
+                _record("job-7c1a", "completed", duration_s=91, steps=(8, 8)),
+                _record("job-7c19", "completed", duration_s=102),
             )),
         )
     elif name == "comfy-start-failed":
