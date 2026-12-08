@@ -11,6 +11,9 @@ _KINDS = ("on", "idle", "warn", "err", "busy", "starting")
 
 def indicator_light(kind: str) -> Gtk.Box:
     w = Gtk.Box()
+    # center it: an empty box defaults to valign FILL and stretches to
+    # the full row height — the light would render as a vertical capsule
+    w.set_valign(Gtk.Align.CENTER)
     w.add_css_class("light")
     w.add_css_class(kind)
     return w

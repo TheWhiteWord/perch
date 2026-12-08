@@ -28,11 +28,15 @@ class ComfySection(Gtk.Box):
                          "free": False, "open_ui": False, "start_log": False}
 
         row = Gtk.Box(spacing=6)  # tighter than swap: two more buttons can show here
+        # the icon+light cluster keeps swap's 8px spacing, so the two
+        # sections' headers align column-wise despite the tighter row
+        head = Gtk.Box(spacing=8)
         section_icon = Gtk.Image.new_from_icon_name(_SECTION_ICON)
         section_icon.set_pixel_size(18)
-        row.append(section_icon)
+        head.append(section_icon)
         self._light = indicator_light("idle")
-        row.append(self._light)
+        head.append(self._light)
+        row.append(head)
         self._status_extra = Gtk.Box(spacing=4)  # queue dots or "starting…"
         self._status_extra.set_valign(Gtk.Align.CENTER)
         row.append(self._status_extra)
