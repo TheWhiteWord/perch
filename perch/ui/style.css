@@ -204,6 +204,15 @@ state — green completed, red failed/cancelled */
   color: @error_color;
 }
 
+/* record rows: a faint rounded box per render — the edge makes each
+   entry identifiable at a glance (the same card-in-card language as
+   the sections) */
+.rec-row {
+  background-color: alpha(@window_fg_color, 0.06);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
 /* the records list scrollbar: a slim rail riding the card's edge.
    The slider is pinned to 3px in every interaction state — GTK's
    overlay scrollbar restyles it between idle, hover and drag, which

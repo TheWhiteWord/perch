@@ -298,6 +298,9 @@ class ComfySection(Gtk.Box):
         the requested checkpoint, and — failures only — the upstream
         exception attached to the record."""
         row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        # a faint rounded box per record, so each render reads as one
+        # distinct entry (the section's own card-in-card language)
+        row.add_css_class("rec-row")
         bar_row = Gtk.Box(spacing=6)
         bar = Gtk.ProgressBar()
         bar.set_fraction(min(rec.fraction, 1.0))
