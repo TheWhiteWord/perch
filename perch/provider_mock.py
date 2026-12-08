@@ -221,9 +221,10 @@ def _state(name: str) -> state.Snapshot:
         )
     elif name == "comfy-batch":
         # dev-only: the frozen mid-render moment — a batch of seven
-        # renders, one running with six still queued (the depth dots),
-        # 60-step sampler two minutes in. While the queue is loaded the
-        # free-VRAM slot swaps to cancel-the-batch.
+        # renders: three finished green, one cancelled and one failed
+        # red, one on the sampler (ringed) with one still queued. The
+        # records list mirrors the settled dots. While the queue is
+        # loaded the free-VRAM slot swaps to cancel-the-batch.
         snap = state.Snapshot(
             card=state.CardReading(14.9, 16.0, now, False),
             swap=state.SwapSnapshot(
@@ -231,23 +232,33 @@ def _state(name: str) -> state.Snapshot:
                 models=_models(loaded=("qwen-27B-IQ4", "embedding")),
                 version="v279", last_error=None, pending=None,
             ),
-            comfy=_comfy(job="job-7c20", depth=5,
+            comfy=_comfy(job="job-7c20", depth=1,
                          started=int(time.time() * 1000) - 124_000,
                          progress=state.JobProgress(
                              fraction=0.40, steps_done=24, steps_total=60),
                          batch=(
-                             state.JobDot("job-7c1e", "completed"),
+                             state.JobDot("job-7c1a", "completed"),
+                             state.JobDot("job-7c1b", "completed"),
+                             state.JobDot("job-7c1c", "completed"),
+                             state.JobDot("job-7c1d", "cancelled"),
+                             state.JobDot("job-7c1e", "failed"),
                              state.JobDot("job-7c20", "running"),
                              state.JobDot("job-7c21", "pending"),
-                             state.JobDot("job-7c22", "pending"),
-                             state.JobDot("job-7c23", "pending"),
-                             state.JobDot("job-7c24", "pending"),
-                             state.JobDot("job-7c25", "pending"),
                          ),
                          records=(
-                             _record("job-7c1d", "completed", duration_s=213),
-                             _record("job-7c1c", "completed", duration_s=197,
+                             _record("job-7c1e", "failed", fraction=0.62,
+                                     steps=(12, 20), duration_s=41,
+                                     error="KSampler: Allocation on "
+                                           "device 0 would exceed "
+                                           "allowed memory. (out of "
+                                           "memory)"),
+                             _record("job-7c1d", "cancelled", fraction=0.45,
+                                     steps=(9, 20), duration_s=23),
+                             _record("job-7c1c", "completed", duration_s=79,
                                      steps=(12, 12)),
+                             _record("job-7c1b", "completed", duration_s=84),
+                             _record("job-7c1a", "completed", duration_s=91,
+                                     steps=(8, 8)),
                          )),
         )
     else:
