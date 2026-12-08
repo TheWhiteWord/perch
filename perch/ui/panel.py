@@ -26,12 +26,11 @@ class Panel(Gtk.Box):
         self.append(self._swap)
         self._comfy = ComfySection(on_intent)
         self.append(self._comfy)
-        # the card's end padding is zero (.panel) so the comfy records
-        # scroll can ride the card's edge; the card room and banners
-        # are not sections and restore the card's end inset themselves.
-        # The two sections ride flush and manage their children's
-        # insets in their own code
-        for child in (self._card, self._banners):
+        # every child of the card keeps a 12px end inset — the card's
+        # end padding is zero (.panel) so the comfy records scroll can
+        # ride the section box's edge; the sections take the inset as
+        # a margin so their rounded boxes sit symmetric in the card
+        for child in (self._card, self._banners, self._swap, self._comfy):
             child.set_margin_end(12)
         if on_layout_change is not None:
             # expander toggles change the content height; notify at toggle

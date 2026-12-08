@@ -53,9 +53,9 @@ class SwapSection(Gtk.Box):
         self._expand = icon_button("perch-expand-symbolic", "Models")
         self._expand.connect("clicked", lambda *_: self._toggle_models())
         row.append(self._expand)
-        # the section box rides the card's edge (.sec has no end
-        # padding); every child keeps the card's content inset
-        row.set_margin_end(22)
+        # the section box keeps a 12px end margin (panel.py, symmetric
+        # in the card); every child keeps the section's content inset
+        row.set_margin_end(10)
         self.append(row)
 
         # the Models expander: chips plus the version line — the
@@ -69,7 +69,7 @@ class SwapSection(Gtk.Box):
         expander.append(self._version)
         self._models_revealer = Gtk.Revealer()
         self._models_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
-        self._models_revealer.set_margin_end(22)
+        self._models_revealer.set_margin_end(10)
         self._models_revealer.set_child(expander)
         self.append(self._models_revealer)
 
