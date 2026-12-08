@@ -156,38 +156,49 @@ confirms it landed (or its honest timeout) */
   min-height: 6px;
   background-color: alpha(@window_fg_color, 0.1);
 }
-.vbar trough highlight {
+.vbar trough progress {
+  border: none;
   background-color: alpha(@window_fg_color, 0.45);
 }
-.vbar.hi trough highlight {
+.vbar.hi trough progress {
   background-color: #fbb315;
 }
 
 /* render progress (comfy "More"): the green job bar with the thin
-amber step bar under it — life and shield */
+amber step bar under it — life and shield. A progress bar's fill node
+is `progress` (the `highlight` node belongs to scales); with the wrong
+selector the rule silently never matched and every bar fell back to
+the theme's blue */
 .pbar trough {
   min-height: 8px;
   background-color: alpha(@window_fg_color, 0.1);
 }
-.pbar trough highlight {
+.pbar trough progress {
+  border: none;
   background-color: @success_color;
 }
 .pbar.steps trough {
   min-height: 3px;
 }
-.pbar.steps trough highlight {
-  background-color: @warning_color;
+.pbar.steps trough progress {
+  border: none;
+  /* the amber the panel already speaks (swap vbar), not the theme's
+  lemon-yellow warning */
+  background-color: #fbb315;
 }
 
-/* record bars in the comfy "More" list: frozen at the render's last
-state — green completed, red failed/cancelled */
+/* record bars in the comfy "More" list: green full when completed,
+red full when failed (the render is over, not "40% done"), red partial
+at the fraction a cancel actually reached */
 .pbar.rec trough {
   min-height: 6px;
 }
-.pbar.rec.ok trough highlight {
+.pbar.rec.ok trough progress {
+  border: none;
   background-color: @success_color;
 }
-.pbar.rec.err trough highlight {
+.pbar.rec.err trough progress {
+  border: none;
   background-color: @error_color;
 }
 .rec-x {

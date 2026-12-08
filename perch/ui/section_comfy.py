@@ -305,7 +305,11 @@ class ComfySection(Gtk.Box):
         row.add_css_class("rec-row")
         bar_row = Gtk.Box(spacing=6)
         bar = Gtk.ProgressBar()
-        bar.set_fraction(min(rec.fraction, 1.0))
+        # completed and failed read as full bars — the render is over,
+        # not "40% done"; a cancel keeps the fraction it actually
+        # reached (rec.fraction, honest 0.0 when never observed)
+        full = rec.status in ("completed", "failed")
+        bar.set_fraction(1.0 if full else min(rec.fraction, 1.0))
         bar.add_css_class("pbar")
         bar.add_css_class("rec")
         bar.add_css_class("ok" if rec.status == "completed" else "err")
