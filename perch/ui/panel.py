@@ -54,6 +54,11 @@ class Panel(Gtk.Box):
             r.get_reveal_child() == r.get_child_revealed() for r in self._revealers()
         ):
             self._ticking = False
+            # the completed transition's measure is only final AFTER
+            # this frame's allocation pass; one more push on idle, or
+            # the window keeps the last mid-animation height forever
+            if self._on_layout_change is not None:
+                GLib.idle_add(self._on_layout_change)
             return GLib.SOURCE_REMOVE
         return GLib.SOURCE_CONTINUE
 

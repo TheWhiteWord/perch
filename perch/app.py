@@ -95,6 +95,7 @@ class PerchApp(Adw.Application):
         self._provider = provider
         self._start_hidden = start_hidden
         self._panel = None
+        self._size_watch = 0
         self._window = None
         self._tray = None
 
@@ -120,7 +121,7 @@ class PerchApp(Adw.Application):
             display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
 
-        self._panel = Panel(self._on_intent, self._shrink_to_content)
+        self._panel = Panel(self._on_intent, self._size_to_content)
         close = Gtk.Button()
         close.add_css_class("panel-close")
         close.add_css_class("flat")
@@ -275,23 +276,52 @@ class PerchApp(Adw.Application):
             self._panel.update(snap)
         if self._tray is not None:
             self._tray.update(snap)
-        # content may have shrunk (banners gone) — GTK windows never
-        # shrink on their own once the WM has confirmed a size
-        self._shrink_to_content()
+        # content changed — the window must follow the panel's natural
+        # height in BOTH directions (see _size_to_content)
+        self._size_to_content()
 
-    def _shrink_to_content(self) -> None:
-        """GTK4 windows keep the size the WM confirmed; growing is
-        automatic, shrinking is not. After content changes, size the
-        window back down to the panel's natural height."""
+    def _size_to_content(self) -> None:
+        """GTK4 windows keep whatever size the WM last confirmed:
+        neither shrinking NOR growing is re-requested once a size is
+        acked. During a revealer animation the WM acks a mid-animation
+        height and GTK never asks again — and the panel's own measure
+        spikes while records populate mid-reveal, so the last push can
+        carry a stale value. So: push the natural height now, then keep
+        re-pushing every 150ms until window and content agree — the
+        window always ends at the content's true height."""
         window, panel = self._window, self._panel
         if window is None or panel is None or not window.get_visible():
             return
+        if self._apply_natural_height():
+            return  # already there — nothing to watch
+        if self._size_watch:
+            GLib.source_remove(self._size_watch)
+        self._size_watch = GLib.timeout_add(150, self._size_settle)
+
+    def _size_settle(self) -> bool:
+        window = self._window
+        if window is None or not window.get_visible():
+            self._size_watch = 0
+            return GLib.SOURCE_REMOVE
+        if self._apply_natural_height():
+            self._size_watch = 0
+            return GLib.SOURCE_REMOVE
+        return GLib.SOURCE_CONTINUE
+
+    def _apply_natural_height(self) -> bool:
+        """One push of the window's default size toward the panel's
+        natural height; True when they already agree."""
+        window, panel = self._window, self._panel
         width = panel.get_width()
         if width <= 1:
             width = -1
         _mi, natural, _, _ = panel.measure(Gtk.Orientation.VERTICAL, width)
-        if natural and window.get_height() - natural > 1:
+        if not natural:
+            return True  # nothing measurable yet — nothing to push
+        if abs(window.get_height() - natural) > 1:
             window.set_default_size(_WINDOW_WIDTH, natural)
+            return False
+        return True
 
     def _on_intent(self, intent, enabled: bool) -> None:
         note = "" if enabled else " (disabled in this state)"
