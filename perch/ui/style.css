@@ -188,6 +188,13 @@ the theme's blue */
   border-radius: 8px;
   padding: 4px 6px;
 }
+/* the theme pads every flowbox child — in the queue box that reads as
+   air between the dots; the flow's own spacing is the whole gap */
+.queue-box flowboxchild {
+  padding: 0;
+  min-width: 7px;
+  min-height: 7px;
+}
 .b-dot {
   min-width: 7px;
   min-height: 7px;

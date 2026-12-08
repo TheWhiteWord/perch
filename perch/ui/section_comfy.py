@@ -104,14 +104,17 @@ class ComfySection(Gtk.Box):
         self._queue_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self._queue_box.add_css_class("queue-box")
         self._queue_flow = Gtk.FlowBox()
-        self._queue_flow.set_homogeneous(True)
+        # not homogeneous: every dot takes its natural width — a
+        # homogeneous cell is as wide as the ringed child, which reads
+        # as air between the plain dots
+        self._queue_flow.set_homogeneous(False)
         self._queue_flow.set_selection_mode(Gtk.SelectionMode.NONE)
         self._queue_flow.set_min_children_per_line(1)
         # rows wrap at the bars' width — a deep queue never widens
         # the window, it takes another line of dots
         self._queue_flow.set_max_children_per_line(30)
-        self._queue_flow.set_row_spacing(2)
-        self._queue_flow.set_column_spacing(3)
+        self._queue_flow.set_row_spacing(1)
+        self._queue_flow.set_column_spacing(1)
         self._queue_box.append(self._queue_flow)
         self._queue_box.set_visible(False)
         self._queue_box.set_margin_end(10)
