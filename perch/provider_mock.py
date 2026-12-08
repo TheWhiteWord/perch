@@ -2,9 +2,10 @@
 
 `PERCH_MOCK_STATE` forces one state (dev-only affordance): one of
 `normal, preloading, down, paused, crash, render`, `comfy-starting`,
-`comfy-start-failed`, or `comfy-failed` (dev-only cells, reachable
-only here: the pending-action window, the failed-start log link, and
-the records list with failed/cancelled/completed objects).
+`comfy-start-failed`, `comfy-failed`, or `comfy-batch` (dev-only cells,
+reachable only here: the pending-action window, the failed-start log
+link, the records list with failed/cancelled/completed objects, and
+the frozen mid-render batch moment).
 
 States mirror the approved mockup (`specs/perch_approach_b_final_candidate.html`)
 with the real 7-model inventory. VRAM numbers stand in for what the two
@@ -212,6 +213,30 @@ def _state(name: str) -> state.Snapshot:
                 pending=None, progress=None,
             ),
         )
+    elif name == "comfy-batch":
+        # dev-only: the frozen mid-render moment — one job, a batch of
+        # seven images on a 60-step sampler, two minutes in. The
+        # batch size is invisible on purpose so far: ComfyUI's
+        # progress events carry steps only, not batch counts (a batch
+        # renders as one sampling pass), so the panel shows what the
+        # observer honestly sees — the same bars as any render.
+        snap = state.Snapshot(
+            card=state.CardReading(14.9, 16.0, now, False),
+            swap=state.SwapSnapshot(
+                reachable=True, paused=False,
+                models=_models(loaded=("qwen-27B-IQ4", "embedding")),
+                version="v279", last_error=None, pending=None,
+            ),
+            comfy=_comfy(job="job-7c20",
+                         started=int(time.time() * 1000) - 124_000,
+                         progress=state.JobProgress(
+                             fraction=0.40, steps_done=24, steps_total=60),
+                         records=(
+                             _record("job-7c1d", "completed", duration_s=213),
+                             _record("job-7c1c", "completed", duration_s=197,
+                                     steps=(12, 12)),
+                         )),
+        )
     else:
         raise ValueError(f"unknown mock state: {name!r}")
     return snap
@@ -223,12 +248,12 @@ class MockProvider(Provider):
     def __init__(self):
         forced = os.environ.get("PERCH_MOCK_STATE")
         valid = _CYCLE + ("comfy-starting", "comfy-start-failed",
-                           "comfy-failed")
+                           "comfy-failed", "comfy-batch")
         if forced is not None and forced not in valid:
             raise ValueError(
                 f"PERCH_MOCK_STATE: unknown state {forced!r} "
                 f"(valid: {', '.join(_CYCLE)}, comfy-starting, "
-                f"comfy-start-failed)"
+                f"comfy-start-failed, comfy-batch)"
             )
         self._forced = forced
         self._index = 0
