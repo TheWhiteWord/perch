@@ -297,7 +297,9 @@ class ComfySection(Gtk.Box):
         completed, red = failed/cancelled), last steps, run duration,
         the requested checkpoint, and — failures only — the upstream
         exception attached to the record."""
-        row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        # spacing 0 and the trough centered in the X button's height:
+        # the row reads as bar-then-text with no dead band between
+        row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         # a faint rounded box per record, so each render reads as one
         # distinct entry (the section's own card-in-card language)
         row.add_css_class("rec-row")
@@ -308,6 +310,9 @@ class ComfySection(Gtk.Box):
         bar.add_css_class("rec")
         bar.add_css_class("ok" if rec.status == "completed" else "err")
         bar.set_hexpand(True)
+        # the bar row is as tall as the X button (18px); without this
+        # the 6px trough pins to the top of that taller allocation
+        bar.set_valign(Gtk.Align.CENTER)
         bar_row.append(bar)
         dismiss = Gtk.Button()
         dismiss.set_icon_name("perch-close-symbolic")
