@@ -237,28 +237,28 @@ def _state(name: str) -> state.Snapshot:
                          progress=state.JobProgress(
                              fraction=0.40, steps_done=24, steps_total=60),
                          batch=(
-                             state.JobDot("job-7c1a", "completed"),
-                             state.JobDot("job-7c1b", "completed"),
+                             state.JobDot("job-7c1a", "failed"),
+                             state.JobDot("job-7c1b", "cancelled"),
                              state.JobDot("job-7c1c", "completed"),
-                             state.JobDot("job-7c1d", "cancelled"),
-                             state.JobDot("job-7c1e", "failed"),
+                             state.JobDot("job-7c1d", "completed"),
+                             state.JobDot("job-7c1e", "completed"),
                              state.JobDot("job-7c20", "running"),
                              state.JobDot("job-7c21", "pending"),
                          ),
                          records=(
-                             _record("job-7c1e", "failed", fraction=0.62,
+                             _record("job-7c1e", "completed", duration_s=91,
+                                     steps=(12, 12)),
+                             _record("job-7c1d", "completed", duration_s=84),
+                             _record("job-7c1c", "completed", duration_s=79,
+                                     steps=(8, 8)),
+                             _record("job-7c1b", "cancelled", fraction=0.45,
+                                     steps=(9, 20), duration_s=23),
+                             _record("job-7c1a", "failed", fraction=0.62,
                                      steps=(12, 20), duration_s=41,
                                      error="KSampler: Allocation on "
                                            "device 0 would exceed "
                                            "allowed memory. (out of "
                                            "memory)"),
-                             _record("job-7c1d", "cancelled", fraction=0.45,
-                                     steps=(9, 20), duration_s=23),
-                             _record("job-7c1c", "completed", duration_s=79,
-                                     steps=(12, 12)),
-                             _record("job-7c1b", "completed", duration_s=84),
-                             _record("job-7c1a", "completed", duration_s=91,
-                                     steps=(8, 8)),
                          )),
         )
     else:
