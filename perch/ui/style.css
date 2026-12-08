@@ -115,9 +115,11 @@ confirms it landed (or its honest timeout) */
 }
 
 /* model chips — the same faint outline at rest; the state colour
-   rides the border too (loaded green, starting amber) */
+   rides the border too (loaded green, starting amber). Sized so a
+   full eight-model row fits the fixed panel; a ninth wraps (the chip
+   strip is a wrapping flow box, never a wider window) */
 .chip {
-  min-width: 36px;
+  min-width: 30px;
   min-height: 36px;
   padding: 0;
   border-radius: 10px;

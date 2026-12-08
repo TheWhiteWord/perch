@@ -1,4 +1,4 @@
-"""Model chip grid — one chip per configured model, icon per model kind;
+"""Model chip strip — one chip per configured model, icon per model kind;
 loaded = green fill, starting = amber pulse, idle = neutral, all dimmed
 when swap is down. Click a chip = preload or unload intent."""
 
@@ -22,10 +22,20 @@ class ModelChips(Gtk.Box):
     """Chips persist across snapshots and update in place — rebuilding
     per snapshot replaced the widget under the pointer, flickering the
     hover highlight and tooltip (verified live). A changed model set is
-    the only rebuild trigger."""
+    the only rebuild trigger.
+
+    The strip wraps: the panel width is fixed, so a model the row
+    cannot hold starts a new row and the window grows in height only,
+    never in width. Rows are plain boxes of fixed-size chips — a
+    partial row keeps its chips at the standard size (a wrapping
+    flow box would stretch a lone last chip to the full row width)."""
+
+    # 8 per row: chip 32 px (30 min-width + 1 px border) + 7 gaps of 6
+    # = 298 <= the 304 px of section content at the fixed 348 px panel
+    PER_ROW = 8
 
     def __init__(self, on_intent):
-        super().__init__(spacing=6, homogeneous=True)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self._on_intent = on_intent
         self._acks = AckTracker()
         self._chips: dict[str, Gtk.Button] = {}
@@ -43,10 +53,14 @@ class ModelChips(Gtk.Box):
                 child = nxt
             self._chips = {}
             self._kinds = {}
-            for m in models:
+            row = None
+            for i, m in enumerate(models):
+                if i % self.PER_ROW == 0:
+                    row = Gtk.Box(spacing=6)
+                    self.append(row)
                 btn = self._chip(m)
                 self._chips[m.id] = btn
-                self.append(btn)
+                row.append(btn)
         for m in models:
             self._models[m.id] = m
             self._update_chip(self._chips[m.id], m)
