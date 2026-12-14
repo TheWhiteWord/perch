@@ -12,7 +12,9 @@ is blind. The two service readings are fallback.
 
 from __future__ import annotations
 
-from perch import state
+import os
+
+from perch import snapshot_codec, state
 from perch.provider import Provider, SnapshotCallback
 from perch.providers.card import CardSource
 from perch.providers.comfy import ComfyProvider, ComfyReading
@@ -25,6 +27,11 @@ class ProviderHub(Provider):
         self._comfy = ComfyProvider()
         self._card = CardSource()
         self._on_snapshot: SnapshotCallback | None = None
+        # dev affordance: PERCH_SNAPSHOT_DUMP=<path> writes every
+        # combined snapshot as JSON (atomically, once per push) — a
+        # capture to seed the demo (`make demo`, tests/README.md);
+        # absent by default, the live app never writes it
+        self._dump = os.environ.get("PERCH_SNAPSHOT_DUMP")
         self._swap_reading: SwapReading | None = None
         self._comfy_reading: ComfyReading | None = None
         self._card_direct: state.CardReading | None = None
@@ -82,11 +89,17 @@ class ProviderHub(Provider):
         if cb is None or swap is None or comfy is None:
             return  # paint once both sections have answered once —
             # neither section's unknown may render as its failure state
-        cb(state.Snapshot(
+        snap = state.Snapshot(
             card=self._freshest(swap.card, comfy.card, self._card_direct),
             swap=swap.swap,
             comfy=comfy.comfy,
-        ))
+        )
+        if self._dump:
+            try:
+                snapshot_codec.write_atomic(self._dump, snap)
+            except OSError as e:  # unwritable path: say it once per push
+                print(f"PERCH_SNAPSHOT_DUMP: {e}", flush=True)
+        cb(snap)
 
     @staticmethod
     def _freshest(swap_card: state.CardReading,

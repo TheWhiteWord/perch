@@ -18,7 +18,28 @@ ICONS     = $(HOME)/.local/share/icons/hicolor
 CONFDIR   = $(HOME)/.config/perch
 CONFIG    = $(CONFDIR)/perch.toml
 
-.PHONY: install uninstall
+.PHONY: install uninstall demo
+
+# make demo    run the panel from the repo, beside the installed app:
+#              its own D-Bus id, no tray icon (closing the window ends
+#              it), and intents logged as no-ops — state work can never
+#              stop the real services (PERCH_DEMO_LIVE_INTENTS=1 opts
+#              into real execution for side-effect tests). The state is
+#              STATE (default demo/state.json), re-read every second:
+#              edit the file, save, the panel follows. A state captured
+#              from the live app (PERCH_SNAPSHOT_DUMP=path perch) drops
+#              in as-is — the panel then replays exactly what live saw.
+#
+#              Runs from the repo, never the installed copy — nothing
+#              here touches ~/.local/lib/perch. LD_LIBRARY_PATH is
+#              cleared because editor-embedded terminals can inject a
+#              libstdc++ old enough to break GTK4 loading.
+
+STATE ?= demo/state.json
+
+demo:
+	env -u LD_LIBRARY_PATH PERCH_PROVIDER=mock PERCH_MOCK_FILE=$(STATE) \
+	python3 -m perch --demo
 
 install:
 	@mkdir -p $(LIB) $(BINDIR) $(APPS) $(AUTOSTART) $(ICONS) $(CONFDIR)

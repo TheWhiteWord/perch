@@ -7,6 +7,13 @@ reachable only here: the pending-action window, the failed-start log
 link, the records list with failed/cancelled/completed objects, and
 the frozen mid-render batch moment).
 
+`PERCH_MOCK_FILE` (the demo harness, `make demo`) replaces the named
+states with a snapshot JSON — re-read every second while the demo
+runs, so editing the file updates the panel on the next save; a
+capture written by the live app (`PERCH_SNAPSHOT_DUMP`) replays
+byte-for-byte. A read or parse error keeps the last good state and
+names the field on stderr.
+
 States mirror the approved mockup (`specs/perch_approach_b_final_candidate.html`)
 with the real 7-model inventory. VRAM numbers stand in for what the two
 live sources would report: fresh readings while a source is up, a stale
@@ -15,12 +22,13 @@ one when both are blind (the `crash` state).
 
 from __future__ import annotations
 
+import json
 import os
 import time
 
 from gi.repository import GLib
 
-from perch import renders, state
+from perch import renders, snapshot_codec, state
 from perch.provider import Provider, SnapshotCallback
 
 # The configured inventory (`docs/inference-plane.md` → The seven models).
@@ -313,16 +321,28 @@ class MockProvider(Provider):
                 f"(valid: {', '.join(_CYCLE)}, comfy-starting, "
                 f"comfy-start-failed, comfy-batch)"
             )
+        # the live-editable state source (the demo harness, `make demo`):
+        # a snapshot JSON re-read every tick, so editing the file while
+        # the demo runs updates the panel on the next save — the named
+        # states stay available when no file is given
+        self._file = os.environ.get("PERCH_MOCK_FILE")
         self._forced = forced
         self._index = 0
         self._on_snapshot: SnapshotCallback | None = None
         self._timer = 0
+        self._last_good: state.Snapshot | None = None
 
     def start(self, on_snapshot: SnapshotCallback) -> None:
         self._on_snapshot = on_snapshot
         on_snapshot(self._current())
-        if self._forced is None:
-            self._timer = GLib.timeout_add_seconds(_PERIOD_S, self._tick)
+        # the file mode reloads every tick (live editing); the cycle
+        # mode advances every _PERIOD_S; a pinned state stands still
+        period = 1 if self._file else _PERIOD_S
+        if self._file or self._forced is None:
+            self._timer = GLib.timeout_add_seconds(period, self._tick)
+        if self._file is not None and self._forced is not None:
+            print(f"PERCH_MOCK_FILE overrides the pinned "
+                  f"PERCH_MOCK_STATE={self._forced!r}", flush=True)
 
     def stop(self) -> None:
         if self._timer:
@@ -331,11 +351,29 @@ class MockProvider(Provider):
         self._on_snapshot = None
 
     def _current(self) -> state.Snapshot:
+        if self._file is not None:
+            snap = self._file_snapshot()
+            if snap is not None:
+                self._last_good = snap
+            return self._last_good or _state("normal")
         name = self._forced or _CYCLE[self._index]
         return _state(name)
 
+    def _file_snapshot(self) -> state.Snapshot | None:
+        """The file's snapshot, or None when it cannot be read or
+        parsed (half-edited save, bad value) — the caller keeps the
+        last good state and the error names the field."""
+        try:
+            with open(self._file, encoding="utf-8") as fh:
+                return snapshot_codec.from_json(fh.read())
+        except (OSError, ValueError, json.JSONDecodeError) as e:
+            print(f"PERCH_MOCK_FILE: {e} — keeping the last good state",
+                  flush=True)
+            return None
+
     def _tick(self) -> bool:
-        self._index = (self._index + 1) % len(_CYCLE)
+        if self._file is None:
+            self._index = (self._index + 1) % len(_CYCLE)
         if self._on_snapshot is not None:
             self._on_snapshot(self._current())
         return GLib.SOURCE_CONTINUE

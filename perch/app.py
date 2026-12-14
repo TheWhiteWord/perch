@@ -2,7 +2,13 @@
 feeds the panel (both sections live: swap, ComfyUI); the full mock
 remains available for UI work: `PERCH_PROVIDER=mock`. Intents execute
 here at the boundary, never in `ui/`: both executor halves are live
-(`executors/swap.py`, `executors/comfy.py`)."""
+(`executors/swap.py`, `executors/comfy.py`).
+
+The demo harness (`--demo`, `make demo` — `tests/README.md` → Live
+panel demo) runs the same panel beside the installed app, isolated:
+its own D-Bus id, no tray icon (closing the window ends it), and
+intents as printed no-ops unless `PERCH_DEMO_LIVE_INTENTS` opts into
+real execution — state work can never stop the machine's services."""
 
 from __future__ import annotations
 
@@ -26,6 +32,7 @@ from perch.tray import TrayItem
 from perch.ui.panel import Panel
 
 _APP_ID = "org.perch.Panel"
+_APP_ID_DEMO = "org.perch.PanelDemo"  # --demo: beside the installed app
 _WINDOW_WIDTH = 348  # the mockup's 320px popover + window padding
 _ICONS_DIR = Path(__file__).resolve().parent / "icons"
 _STYLE = Path(__file__).resolve().parent / "ui" / "style.css"
@@ -90,10 +97,14 @@ def _x11_move(xid: int, x: int, y: int) -> None:
 
 
 class PerchApp(Adw.Application):
-    def __init__(self, provider: Provider, start_hidden: bool = False):
-        super().__init__(application_id=_APP_ID)
+    def __init__(self, provider: Provider, start_hidden: bool = False,
+                 demo: bool = False):
+        # the demo's own id: D-Bus single-instance isolation, so it
+        # runs beside the installed app instead of summoning it
+        super().__init__(application_id=_APP_ID_DEMO if demo else _APP_ID)
         self._provider = provider
         self._start_hidden = start_hidden
+        self._demo = demo
         self._panel = None
         self._window = None
         self._tray = None
@@ -143,8 +154,7 @@ class PerchApp(Adw.Application):
         window.set_child(overlay)
         # the app lives in the tray: closing the panel hides it, the app
         # keeps observing (it is never the thing that stops the machine)
-        window.connect("close-request", self._on_close_request)
-        # visibility is the comfy poll cadence signal (1 s open, 5 s not)
+        window.connect("close-request", self._on_close_request)        # visibility is the comfy poll cadence signal (1 s open, 5 s not)
         window.connect("notify::visible", self._on_visibility)
         # pre-map position claim: runs between X-window creation and
         # the first map — mutter then skips its own placement
@@ -163,11 +173,16 @@ class PerchApp(Adw.Application):
         # else, and positioning runs on that first present
         if not self._start_hidden:
             window.present()
-        self.hold()
-        self._tray = TrayItem(
-            on_activate=self._show_panel, on_secondary=self._show_panel,
-            on_quit=self._quit,
-        )
+        if self._demo:
+            # window-only: the installed app owns the tray ring, and
+            # without hold() closing the window is the designed way out
+            pass
+        else:
+            self.hold()
+            self._tray = TrayItem(
+                on_activate=self._show_panel, on_secondary=self._show_panel,
+                on_quit=self._quit,
+            )
         self._provider.start(self._on_snapshot)
         self._schedule_top_right()
 
@@ -236,6 +251,8 @@ class PerchApp(Adw.Application):
         return GLib.SOURCE_CONTINUE
 
     def _on_close_request(self, _window) -> bool:
+        if self._demo:
+            return False  # no tray to keep it alive: closing ends the demo
         _window.hide()
         return True
 
@@ -298,6 +315,12 @@ class PerchApp(Adw.Application):
 
     def _on_intent(self, intent, enabled: bool) -> None:
         note = "" if enabled else " (disabled in this state)"
+        if self._demo and os.environ.get("PERCH_DEMO_LIVE_INTENTS") is None:
+            # state work must never stop the machine's services: the
+            # click is logged, nothing executes. The env opts into real
+            # execution for the tests that need the side effects.
+            print(f"demo intent: {intent}{note}", flush=True)
+            return
         print(f"intent: {intent}{note}", flush=True)
         if not enabled:
             return
@@ -387,5 +410,6 @@ def main() -> None:
         provider: Provider = MockProvider()
     else:
         provider = ProviderHub()
-    app = PerchApp(provider, start_hidden="--hidden" in sys.argv)
+    app = PerchApp(provider, start_hidden="--hidden" in sys.argv,
+                   demo="--demo" in sys.argv)
     sys.exit(app.run(None))
