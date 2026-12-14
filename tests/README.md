@@ -65,7 +65,7 @@ is enough:
 
 | Surface | Live app | Demo |
 |---|---|---|
-| Window top-left | (nothing) | amber `DEMO` pill (tooltip: state source, intent mode) |
+| Window top-center | (nothing) | amber `DEMO` pill (tooltip: state source, intent mode) |
 | Window title | `perch` | `perch — demo` |
 | Tray ring | yes | never |
 | Process list | `python3 -m perch` | `python3 -m perch --demo` |

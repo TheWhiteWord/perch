@@ -154,15 +154,15 @@ class PerchApp(Adw.Application):
         window.set_child(overlay)
         if self._demo:
             # the demo must never be mistakable for the installed app:
-            # an amber DEMO pill at the card's top-left, the close
-            # button's mirrored twin — the tooltip carries what it is
-            # running (state source, no-op intents)
+            # an amber DEMO pill centered at the card's top — clear of
+            # the ring gauge (top-left) and the close button (top-
+            # right); the tooltip carries what it is running (state
+            # source, no-op intents)
             tag = Gtk.Label(label="DEMO")
             tag.add_css_class("demo-tag")
-            tag.set_halign(Gtk.Align.START)
+            tag.set_halign(Gtk.Align.CENTER)
             tag.set_valign(Gtk.Align.START)
             tag.set_margin_top(4)
-            tag.set_margin_start(16)
             source = (os.environ.get("PERCH_MOCK_FILE")
                       or os.environ.get("PERCH_MOCK_STATE") or "cycle")
             live = os.environ.get("PERCH_DEMO_LIVE_INTENTS") is not None
