@@ -1,7 +1,15 @@
 """Popover composition: card-room header, state banners, then the two
-independent sections (swap down never blanks ComfyUI and vice versa)."""
+independent sections (swap down never blanks ComfyUI and vice versa).
+
+A banner can be dismissed (the swap crash line's X): view state over
+server truth — the activity log stays upstream's record, the panel
+just stops repeating an acknowledged failure. The dismissal keys on
+the error's own text, so a different failure still shows; it lives
+for the panel's session only."""
 
 from __future__ import annotations
+
+import dataclasses
 
 from gi.repository import GLib, Gtk
 
@@ -26,6 +34,10 @@ class Panel(Gtk.Box):
         self.append(self._swap)
         self._comfy = ComfySection(on_intent)
         self.append(self._comfy)
+        # dismissed crash lines (view state) and the snapshot behind the
+        # current paint — the dismiss X repaints from it immediately
+        self._dismissed = set()
+        self._last_snap = None
         # every child of the card keeps a 12px end inset — the card's
         # end padding is zero (.panel) so the comfy records scroll can
         # ride the section box's edge; the sections take the inset as
@@ -77,10 +89,12 @@ class Panel(Gtk.Box):
         return found
 
     def update(self, snap: state.Snapshot) -> None:
+        self._last_snap = snap
+        swap = self._acknowledged(snap.swap)
         # "active work" for the card-room color: a render in progress or a
         # model loading — loaded-but-idle stays grey
         active = snap.comfy.job_id is not None or any(
-            m.state is state.ModelLoadState.STARTING for m in snap.swap.models
+            m.state is state.ModelLoadState.STARTING for m in swap.models
         )
         self._card.update(snap.card, active)
 
@@ -89,11 +103,28 @@ class Panel(Gtk.Box):
             nxt = child.get_next_sibling()
             self._banners.remove(child)
             child = nxt
-        for b in self._swap_banners(snap.swap):
+        for b in self._swap_banners(swap):
             self._banners.append(b)
 
-        self._swap.update(snap.swap)
+        self._swap.update(swap)
         self._comfy.update(snap.comfy)
+
+    def _acknowledged(self, snap: state.SwapSnapshot) -> state.SwapSnapshot:
+        """The view's word over the log's: a crash line dismissed with
+        its X stays hidden — the section light and the banner both
+        read this filtered copy, so the panel shows the real state
+        (up, nothing loaded) instead of the acknowledged failure. A
+        failure with different text is a new notice and shows."""
+        if snap.last_error is not None and snap.last_error in self._dismissed:
+            return dataclasses.replace(snap, last_error=None)
+        return snap
+
+    def _dismiss_error(self, text: str) -> None:
+        self._dismissed.add(text)
+        # the next push re-renders anyway; this makes the X feel
+        # immediate — the click itself repaints with the same truth
+        if self._last_snap is not None:
+            self.update(self._last_snap)
 
     def _swap_banners(self, snap: state.SwapSnapshot):
         # a down server is a normal state, not an event: the red light
@@ -109,6 +140,8 @@ class Panel(Gtk.Box):
         elif snap.last_error and not any(
             m.state is state.ModelLoadState.LOADED for m in snap.models
         ):
-            # empty is never rendered as all-good — the why lives in the logs
+            # empty is never rendered as all-good — the why lives in the logs;
+            # the X acknowledges the failure and clears the line (view state)
             yield banner("warn", "perch-warning-symbolic", snap.last_error,
-                         on_logs=lambda: self._on_intent(intents.OpenSwapUi(), True))
+                         on_logs=lambda: self._on_intent(intents.OpenSwapUi(), True),
+                         on_close=lambda: self._dismiss_error(snap.last_error))

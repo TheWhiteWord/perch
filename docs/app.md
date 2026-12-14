@@ -295,7 +295,11 @@ Start/Stop, section dimming; `paused` → amber "inference stopped" banner
 loaded/starting/idle, `models[].kind` → chip icon; `version` → the dim
 line in the Models expander;
 `last_error` → amber crash line + logs link (shown only when nothing is
-loaded — empty is never "all good"); `pending` → "starting…" for a
+loaded — empty is never "all good"); the line's X dismisses it — view
+state over the activity log (upstream's record stays untouched): the
+section light returns to the real state, the same failure stays hidden
+for the panel's life, a failure with different text shows anew;
+`pending` → "starting…" for a
 panel-initiated daemon start.
 
 **Live swap sources** (`perch/providers/swap.py`, endpoints per

@@ -134,6 +134,19 @@ confirms it landed (or its honest timeout) */
   padding: 0 2px;
 }
 
+/* the dismiss X on a closable banner (the swap crash line): a quiet
+   small pill, full colour on hover */
+.banner .banner-close {
+  min-width: 18px;
+  min-height: 18px;
+  padding: 0;
+  border-radius: 9px;
+  background-color: alpha(@window_fg_color, 0.06);
+}
+.banner .banner-close:hover {
+  background-color: alpha(@window_fg_color, 0.2);
+}
+
 /* model chips — the same faint outline at rest; the state colour
    rides the border too (loaded green, starting amber). Sized so a
    full eight-model row fits the fixed panel; a ninth wraps (the chip

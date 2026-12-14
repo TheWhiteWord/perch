@@ -7,10 +7,13 @@ from gi.repository import Gtk, Pango
 
 def banner(kind: str, icon_name: str, text: str, on_logs=None,
            link_label: str = "logs",
-           link_tooltip: str = "Open swap UI") -> Gtk.Box:
+           link_tooltip: str = "Open swap UI",
+           on_close=None) -> Gtk.Box:
     """`kind`: 'err' | 'warn'. `on_logs`, when given, shows a trailing
     link (label/tooltip overridable) — the crash line's diagnostic path
-    and the failed-start log link both use it."""
+    and the failed-start log link both use it. `on_close`, when given,
+    shows a dismiss X after it — view-side acknowledgement of a notice
+    the upstream log keeps remembering (the swap crash line)."""
     box = Gtk.Box(spacing=8)
     box.add_css_class("banner")
     box.add_css_class(kind)
@@ -36,4 +39,14 @@ def banner(kind: str, icon_name: str, text: str, on_logs=None,
         link.set_tooltip_text(link_tooltip)
         link.connect("clicked", lambda *_: on_logs())
         box.append(link)
+    if on_close is not None:
+        close = Gtk.Button()
+        close.set_icon_name("perch-close-symbolic")
+        close.add_css_class("flat")
+        close.add_css_class("banner-close")
+        close.set_has_frame(False)
+        close.set_tooltip_text("Dismiss this notice")
+        close.set_valign(Gtk.Align.CENTER)
+        close.connect("clicked", lambda *_: on_close())
+        box.append(close)
     return box
