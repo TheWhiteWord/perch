@@ -168,26 +168,31 @@ skipped, and it runs no timer of its own.
 The app runs against the live services by default: the provider hub
 (`perch/provider_hub.py`) feeds the swap section from llama-swap on
 `:8080` and the ComfyUI section from ComfyUI on `:8188`, with the card
-gauge taking the freshest of the two readings. The full six-state mock
-replaces the hub for UI work:
+gauge taking the freshest of the two readings. The full mock replaces
+the hub for UI work — and the demo harness is the convention for
+anything watched on screen (`tests/README.md` → Live panel demo):
 
 ```
-PERCH_PROVIDER=mock env -u LD_LIBRARY_PATH /usr/bin/python3 -m perch
+make demo
 ```
 
-In mock mode the provider cycles the six render-matrix states every
-4 s (`normal → preloading → down → paused → crash → render`). Forcing
-one:
-
-```
-PERCH_MOCK_STATE=down env -u LD_LIBRARY_PATH /usr/bin/python3 -m perch
-```
-
-Valid values: `normal`, `preloading`, `down`, `paused`, `crash`, `render`,
-and `comfy-starting` (a dev-only seventh cell exercising the
-pending-action window: "ComfyUI starting…", only ever shown for a start
-the panel itself initiated) and `comfy-start-failed` (a dev-only
-eighth cell exercising the failed-start notice's link).
+That runs the real panel from the repo beside the installed app: its
+own D-Bus id, no tray icon (closing the window ends it), an amber DEMO
+pill marking the window, and intents as logged no-ops — state work can
+never stop the real services (`PERCH_DEMO_LIVE_INTENTS=1` opts into
+real execution). The state is a snapshot JSON (`demo/state.json`, or
+`make demo STATE=<path>`), re-read every second — edit the file, save,
+the panel follows; a broken save keeps the last good state and names
+the field. A state captured from the live app
+(`PERCH_SNAPSHOT_DUMP=<path> perch`) replays byte-for-byte, so demo
+data can be live data. Without a file the mock cycles the six
+render-matrix states every 4 s (`normal → preloading → down → paused →
+crash → render`); `PERCH_MOCK_STATE=<name>` pins one. Valid values:
+`normal`, `preloading`, `down`, `paused`, `crash`, `render`, and the
+dev-only cells `comfy-starting` (the pending-action window: "ComfyUI
+starting…", only ever shown for a start the panel itself initiated),
+`comfy-start-failed` (the failed-start notice's link), `comfy-failed`
+and `comfy-batch` (the records list and the mid-render batch moment).
 
 Intents are logged to stdout (`intent: Preload('embedding')`), with
 `(disabled in this state)` appended for wrong-state clicks — disabled
@@ -215,7 +220,7 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 - `perch/state.py` — the view structs: `Snapshot` = `CardReading` +
   `SwapSnapshot` + `ComfySnapshot`. Immutable, stateless: every frame is a
   fresh push; nothing is remembered between frames.
-- `perch/intents.py` — the 15 typed user intents (the frozen contract).
+- `perch/intents.py` — the 18 typed user intents (the frozen contract).
   The UI emits; it never executes.
 - `perch/provider.py` — the snapshot-source interface (the seam).
   `perch/provider_hub.py` — the live composition: both sections live,
@@ -238,14 +243,16 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 | Module | Concern |
 |---|---|
 | `state.py` | Snapshot/intent types — the data contract |
-| `intents.py` | The 15 typed user intents |
+| `intents.py` | The 18 typed user intents |
 | `config.py` | Machine-specific paths: TOML config + auto-discovery (`~/.config/perch/perch.toml`) |
 | `provider.py` | Snapshot-source interface |
 | `provider_hub.py` | Live composition: both sections live, freshest-of-two card pick, comfy poll cadence |
 | `providers/swap.py` | Live llama-swap adapter: SSE primary, REST backfill, performance poll |
 | `providers/comfy.py` | Live ComfyUI adapter: 1 Hz state polling on `:8188` (5 s tray-only) |
 | `providers/card.py` | Direct card source: nvidia-smi poll (5 s), the primary gauge reading — device state, not a service's |
-| `provider_mock.py` | Six-state cycling mock, `PERCH_MOCK_STATE` override |
+| `provider_mock.py` | Mock states for UI work: six-state cycle, `PERCH_MOCK_STATE` pin, and the demo harness's live-reloaded `PERCH_MOCK_FILE` |
+| `snapshot_codec.py` | Generic JSON ⇄ `Snapshot` codec — the demo state format and the `PERCH_SNAPSHOT_DUMP` capture, one shape so they cannot drift |
+| `renders.py` | The render preview cache (`~/.cache/perch/renders`): verified fetch/store, true image dimensions, drop |
 | `app.py` | Application lifecycle, provider→UI wiring, intent dispatch to executors |
 | `executors/swap.py` | Swap intents → swap API calls + daemon lifecycle |
 | `executors/comfy.py` | ComfyUI intents → spawn / comfy-cli stop / cancel / free |
@@ -255,7 +262,7 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 | `ui/lights.py` | Indicator light + busy pulse, queue-depth dots |
 | `ui/banners.py` | unreachable / paused / crash banners (with logs link) — single-line, ellipsized at the panel width (a long error never grows the window); full text on hover |
 | `ui/section_swap.py` | Swap section: light, power toggle, pause/resume, unload-all, open UI, Models expander (chips + version line) |
-| `ui/section_comfy.py` | ComfyUI section: light, queue dots, power toggle, restart, cancel, free, open UI, More expander (last-job + version), in-section notices (live-but-broken, failed start) |
+| `ui/section_comfy.py` | ComfyUI section: light, queue dots, power toggle, restart, cancel, free, open UI, More expander (render records + version), in-section notices (live-but-broken, failed start) |
 | `ui/chips.py` | Model chip grid, per-kind symbolic icons; chips persist across snapshots and update in place (rebuilt only when the model set changes — per-snapshot rebuilds reset hover state) |
 | `ui/buttons.py` | Shared flat icon-button helper (sizing, dim-not-disable) + the in-flight ack tracker (action pulse) |
 | `icons/` | Hand-drawn symbolic SVGs with no Adwaita equivalent (cpu chip, chat bubble, embed hierarchy), added to the icon-theme search path at startup |
@@ -324,16 +331,28 @@ failure never blanks the other). Its `vram_free` is device-wide and
 computed per request — the reading is fresh for as long as the server
 runs (`torch_vram_free` is never read: the cudaMallocAsync pool is a
 red herring on this box). `GET /queue` gives the pending depth (the
-dots); `GET /api/jobs` the current job (the cancel target) and the last
-job, whose recorded workflow names the checkpoint — the detail call is
+dots); `GET /api/jobs` the current job (the cancel target) and the
+terminal records — the per-id detail call names the requested checkpoint
+and the saved output, and the output's fetch doubles as the preview
+cache fill (`renders.py`), which is where the record's true dimensions
+come from (the API carries none; a fetch failure retries next poll,
+dimensions absent until it lands). The detail call is
 cached per job id and best-effort (an evicted id names nothing). The
-last-job line survives a stop and drops on its own when a restarted
+records survive a stop and drop on their own when a restarted
 server's job list comes back empty.
 
 **`ComfySnapshot`**: `running` → light + power toggle; `version` →
-the dim line in the More expander; `job_id` → cancel button (visible only while a job
-runs) + busy pulse; `queue_depth` → dots; `last_job` → "last job used X"
-line (honesty label — never "is loaded"); `last_error` → live-but-broken
+the dim line in the More expander; `job_id` → cancel button (visible only
+while a job runs) + busy pulse; `job_started_ms` → the live elapsed line;
+`queue_depth` → dots; `records` → the render records list — each record's
+frozen bar (completed = full green, failed/cancelled = red at the last
+observed progress), steps, run duration, saved output file name and true
+pixel size, requested checkpoint; the X and the clear button hide rows
+(view state) and delete the cached preview; `batch` → the queue box (one
+dot per batch entry, the running one ringed, settled dots keep their
+colour until the batch drains); `progress` → the job and step bars (a
+browser-submitted job's private progress degrades to the elapsed line
+alone, never a faked fill); `last_error` → live-but-broken
 notice (in-section amber line; also carries the typed stop feedback while
 it is settled); `start_log` → the in-section amber failed-start notice
 with its "start log" link (visible only while a panel-initiated start's
@@ -342,7 +361,8 @@ captured log is the active diagnostic); `pending` → "starting…".
 **Intents** (exact names, frozen): `SwapStart()` `SwapStop()`
 `Preload(id)` `Unload(id)` `PauseAll()` `Resume()` `UnloadAll()`
 `OpenSwapUi()` `ComfyStart()` `ComfyStop()` `ComfyRestart()`
-`OpenComfyUi()` `OpenComfyLog()` `CancelJob(id)` `Free()`
+`OpenComfyUi()` `OpenComfyLog()` `OpenRenderOutput(filename, subfolder)`
+`DropRenderOutput(filenames)` `CancelJob(id)` `CancelAllJobs()` `Free()`
 
 Two pure-UI toggles (Models / More expansion) emit nothing.
 
@@ -364,7 +384,7 @@ before dispatch.
 | `Resume()` | `POST /api/models/resume` |
 | `OpenSwapUi()` | `xdg-open http://127.0.0.1:8080/ui` |
 
-`perch/executors/comfy.py` — the five ComfyUI intents plus the log
+`perch/executors/comfy.py` — the nine ComfyUI intents plus the log
 link, same worker-thread dispatch:
 
 | Intent | Mechanism |
@@ -374,7 +394,10 @@ link, same worker-thread dispatch:
 | `ComfyRestart()` | stop, then start; a port held by a non-ComfyUI process (`unverified_process`) skips the start — spawning into a held port would only produce a second failed server |
 | `OpenComfyUi()` | `xdg-open http://127.0.0.1:8188` |
 | `OpenComfyLog()` | `xdg-open` the captured start log |
+| `OpenRenderOutput(filename, subfolder)` | the record's output image over `/view` into the preview cache (`renders.py`): stored only after the bytes verify as a complete image (atomic temp-then-rename write), opened as a local file; a cached copy is re-verified on every use — a truncated one is refetched; a fetch that fails outright degrades to opening the `/view` URL |
+| `DropRenderOutput(filenames)` | deletes the cached previews — the records list's X (one file) and clear button (every visible record's) |
 | `CancelJob(id)` | `POST /api/jobs/{id}/cancel` — `200 {"cancelled": true}`, the job's terminal status becomes `cancelled` (live-verified) |
+| `CancelAllJobs()` | the running job plus every pending one, each over the per-id cancel route (live-verified); a job that finishes before its cancel lands stays completed — the race is ComfyUI's to resolve |
 | `Free()` | `POST /free {"unload_models": true, "free_memory": true}` — release is async (~1 s measured); the button promises "requested", the provider's next readings show the drop |
 
 Swap results need no executor-side reporting: the next snapshot
@@ -413,7 +436,8 @@ both services (swap on `:8080`, ComfyUI on `:8188`):
 - **Render running** — queue dots at depth 2, busy light pulse, swap
   section unaffected; Cancel mid-job ends the current job (terminal
   status `cancelled`), the queued one takes over, and the completed
-  render shows in the last-job line.
+  render shows in the records list — its file name and true
+  dimensions beside the step count and duration.
 - **ComfyUI stopped / start window** — refused connection renders plain
   stopped with Start enabled; the panel-initiated start shows "starting…"
   (~9–12 s) then running.

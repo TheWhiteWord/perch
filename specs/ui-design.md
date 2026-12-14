@@ -58,12 +58,17 @@ handoff that was cut short), so implementers do not have to parse its JS.
      red = failed or cancelled — frozen at the last progress the
      observer saw, honestly empty when none was seen), the last step
      count seen (e.g. "12/20 steps", omitted when unknown), the run
-     duration from the row's execution times, the requested checkpoint,
-     and — failures only — the upstream exception as a red one-line
+     duration from the row's execution times, the saved output's file
+     name and its true pixel size (read from the image file itself
+     via the preview cache — the jobs API carries no dimensions),
+     the requested checkpoint, and — failures only — the upstream
+     exception as a red one-line
      message attached to the record (completed green already says
      success). A per-record X hides that record; a "clear" link hides
      them all — dismissal is view state over server truth, never a
      panel-owned log: a ComfyUI restart empties the list for real.
+     Both also delete the record's cached preview copy (the X per
+     file, clear for every visible one).
      Five records fit before the list scrolls. No pause state exists
      upstream (0.34.2 has no pause mechanism — verified live and
      source) and none is invented client-side. Then the ComfyUI
@@ -104,14 +109,21 @@ handoff that was cut short), so implementers do not have to parse its JS.
 
 `SwapStart()` · `SwapStop()` · `Preload(id)` · `Unload(id)` · `PauseAll()` ·
 `Resume()` · `UnloadAll()` · `OpenSwapUi()` · `ComfyStart()` · `ComfyStop()` ·
-`ComfyRestart()` · `OpenComfyUi()` · `CancelJob(id)` · `Free()`
+`ComfyRestart()` · `OpenComfyUi()` · `OpenComfyLog()` ·
+`OpenRenderOutput(filename, subfolder)` · `DropRenderOutput(filenames)` ·
+`CancelJob(id)` · `CancelAllJobs()` · `Free()`
 
 Plus two pure-UI toggles (Models / More expansion) that emit nothing.
 Each section's **power toggle** is the single UI home of its lifecycle pair —
 the same slightly-larger button shows Start when the server is down and Stop
 when it is running, emitting the matching intent. `CancelJob` cancels
 ComfyUI's current job (id from
-`/api/jobs`); its button appears only while a job is running. `Free` is the
+`/api/jobs`); its button appears only while a job is running. `CancelAllJobs`
+is the batch verb that shares the free-VRAM slot while renders wait behind
+the run. `OpenRenderOutput` fetches the record's saved output over `/view`
+into perch's preview cache (verified complete before it is cached) and opens
+it in the default viewer; `DropRenderOutput` deletes cached previews — the
+records list's X and clear emit it as they hide rows. `Free` is the
 manual VRAM-release button (`POST /free {unload_models, free_memory}`).
 Swap-side in-flight cancellation (`POST /api/inflight/{id}/cancel`) is not in
 the design — no surface asks for it.
@@ -128,7 +140,7 @@ the design — no surface asks for it.
 | Crash line + logs link | `/api/metrics/activity` `error_msg` / `logData` SSE / `/logs` |
 | Model chips (which, loaded/starting) | `/v1/models` inventory + `status.value`; starting state via `/running`/SSE |
 | ComfyUI light + queue dots | `:8188` port / `/system_stats`; `/queue` depth |
-| ComfyUI render records (More expander) | `/api/jobs` terminal rows, newest first — `status`, `execution_error`, run duration (`execution_start/end_time`); frozen bar + steps from the /ws observer's per-prompt store, checkpoint from the per-id detail fetch; X/clear are view-side dismissal |
+| ComfyUI render records (More expander) | `/api/jobs` terminal rows, newest first — `status`, `execution_error`, run duration (`execution_start/end_time`); frozen bar + steps from the /ws observer's per-prompt store, checkpoint and saved output from the per-id detail fetch; the output's file name and true dimensions read from the image file itself via the preview cache (`perch/renders.py` — the API carries none); X/clear are view-side dismissal and delete the cached preview |
 | ComfyUI render progress (More expander) | `/ws` `progress`/`progress_state` broadcast for client_id-less submissions — job bar = summed sampler steps, step bar = current sampler; elapsed from `/api/jobs` `create_time` |
 | Last-job line | `/api/jobs` + `/api/jobs/{id}` workflow — labeled "last used" |
 | Cancel button (while a job runs) | current job id from `/api/jobs` → `POST /api/jobs/{id}/cancel` |

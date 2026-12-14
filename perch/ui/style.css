@@ -320,7 +320,7 @@ at the fraction a cancel actually reached */
   font-weight: 500;
 }
 
-/* small text (card label, footer, last-job line) */
+/* small text (card label, footer, the records list's info line) */
 .detail {
   font-size: x-small;
   color: alpha(@window_fg_color, 0.55);

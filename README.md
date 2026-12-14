@@ -54,12 +54,16 @@ takes its final color — green for completed, red for failed or cancelled.
 Every finished job is recorded below the batch, newest first. A record
 freezes the bar in its final state: full green for a completed render,
 red for a failure, and a partial red bar for a cancelled one, matching
-the progress it had reached. Each record names the model that ran it and
-its last step count and duration. Failed jobs show only "failed" — the
-actual error appears on hover. Completed renders keep an icon that opens
-the output image in your default viewer. Records can be dismissed one by
-one or cleared together; the list shows a handful at a time and scrolls
-by whole entries, never half-cut.
+the progress it had reached. Each record names its steps, its run
+duration, the saved output's file name with its true pixel size, and
+the model that ran it. Failed jobs show only "failed" — the
+actual error appears on hover. Completed renders keep an icon that
+opens the output image in your default viewer: the image is fetched
+into perch's own cache (`~/.cache/perch/renders`) as a verified,
+complete copy — a truncated download is refetched, never opened.
+Records can be dismissed one by one or cleared together, and dismissal
+deletes the cached copy with it; the list shows a handful at a time and
+scrolls by whole entries, never half-cut.
 
 ## Requirements
 
@@ -139,6 +143,23 @@ the default spot, top-right.
 Closing the panel changes nothing about what is running — the app keeps
 observing from the tray.
 
+## Development
+
+The demo harness runs the real panel from the repo, beside the
+installed app, for state and UI work you can watch on screen:
+
+```
+make demo
+```
+
+It is isolated — its own window (amber DEMO pill, no tray), its own
+D-Bus id, and clicks that are logged no-ops, so testing states can
+never stop your real services. The state is an editable JSON file
+re-read every second, and a state captured from the live app replays
+in the demo byte-for-byte. The full convention, including how to tell
+the demo apart and debug it: [`tests/README.md`](tests/README.md) →
+Live panel demo.
+
 ## How it works
 
 **llama-swap** owns every model server (LLM, TTS, ASR — started on request,
@@ -156,6 +177,7 @@ call on a worker thread. Details: [`docs/app.md`](docs/app.md).
 | [`docs/app.md`](docs/app.md) | The app: architecture, data contract, run/install, verified behavior |
 | [`docs/inference-plane.md`](docs/inference-plane.md) | The environment perch runs against (llama-swap, ComfyUI) |
 | [`specs/directives.md`](specs/directives.md) | Engineering rules that govern all code in this repo |
+| [`tests/README.md`](tests/README.md) | The test conventions, including the live panel demo harness |
 | [`docs/open/`](docs/open/README.md) | Unresolved items, one file each |
 
 API references (live-verified): [`docs/llama-swap-api.md`](docs/llama-swap-api.md),
