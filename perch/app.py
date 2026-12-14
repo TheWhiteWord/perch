@@ -340,6 +340,8 @@ class PerchApp(Adw.Application):
         if isinstance(intent, intents.OpenRenderOutput):
             return lambda: comfy_exec.open_render_output(
                 intent.filename, intent.subfolder)
+        if isinstance(intent, intents.DropRenderOutput):
+            return lambda: comfy_exec.drop_render_output(intent.filenames)
         if isinstance(intent, intents.CancelJob):
             return lambda: comfy_exec.cancel_job(intent.id)
         if isinstance(intent, intents.CancelAllJobs):

@@ -318,6 +318,10 @@ class ProviderProgressTests(unittest.TestCase):
         # reads — an unobserved ending honestly stays 0.0
         pid = "55a78704-ac01-4f48-93e4-89b50f7548c6"
         p = self._provider()
+        # hermetic: the detail fetch is live HTTP — seed the cache the
+        # enrichment reads so no server is needed (a cancelled row has
+        # no output, so nothing else leaves the machine either)
+        p._details = {pid: (None, None, None)}
         p._on_ws_text(json.dumps(_fixture("comfy-ws-progress.json")))
         p._on_ws_text(json.dumps(_fixture("comfy-ws-progress-state-mid.json")))
         row = next(j for j in _fixture("comfy-jobs-mixed.json")["jobs"]

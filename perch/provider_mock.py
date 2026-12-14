@@ -71,13 +71,16 @@ _MODEL = "SDXL/JuggernautXL.safetensors"
 
 
 def _record(rid, status, fraction=1.0, steps=(20, 20), duration_s=84,
-            model=_MODEL, error=None, output=None):
+            model=_MODEL, error=None, output=None, dims=None):
     if status == "completed" and output is None:
         # a completed render saved its image (the output icon's target)
         output = (f"ComfyUI_{int(rid[-2:], 16):05d}_.png", "", "output")
+    if status == "completed" and dims is None:
+        dims = (1344, 768)
     return state.JobRecord(
         id=rid, status=status, fraction=fraction, steps=steps,
-        duration_s=duration_s, model=model, error=error, output=output)
+        duration_s=duration_s, model=model, error=error, output=output,
+        dims=dims)
 
 
 def _state(name: str) -> state.Snapshot:

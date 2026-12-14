@@ -41,7 +41,7 @@ from typing import Any, Callable
 
 from gi.repository import GLib
 
-from perch import state
+from perch import renders, state
 from perch.providers import comfy_ws
 
 _BASE = "http://127.0.0.1:8188"
@@ -251,10 +251,13 @@ class ComfyProvider:
         # stamp, then goes
         self._batch: tuple[state.JobDot, ...] = ()
         self._drained_at: float | None = None
-        # requested checkpoint per job id, from the detail fetch —
-        # pruned to the ids the records window still shows
+        # requested checkpoint, saved output, and the output's true
+        # dimensions per job id, from the detail fetch plus the
+        # preview prefetch — pruned to the ids the records window
+        # still shows
         self._details: dict[str, tuple[str | None,
-                                       tuple[str, str, str] | None]] = {}
+                                       tuple[str, str, str] | None,
+                                       tuple[int, int] | None]] = {}
         # panel-own knowledge (executor-set, snapshot-borne):
         self._pending: state.Pending | None = None
         self._note: str | None = None  # typed stop feedback
@@ -409,13 +412,13 @@ class ComfyProvider:
         """Row truth + what perch observed, per record: the frozen
         fraction and step count from the /ws observer (a completed
         render is 1.0 by definition; an unobserved ending honestly
-        0.0), and the requested checkpoint plus the saved output
-        image from the detail fetch (cached per id, best-effort: a
-        404 names nothing and opens nothing). Runs under the lock
-        from the poll thread."""
+        0.0), and the requested checkpoint, the saved output image,
+        and its true pixel size from the detail fetch (cached per id,
+        best-effort: a 404 names nothing and opens nothing). Runs
+        under the lock from the poll thread."""
         out = []
         for rec in records:
-            model, output = self._detail_for(rec.id)
+            model, output, dims = self._detail_for(rec.id)
             obs = self._observed.get(rec.id)
             fraction = (1.0 if rec.status == "completed"
                         else obs.fraction if obs is not None else 0.0)
@@ -424,27 +427,39 @@ class ComfyProvider:
             out.append(state.JobRecord(
                 id=rec.id, status=rec.status, fraction=fraction,
                 steps=steps, duration_s=rec.duration_s,
-                model=model, error=rec.error, output=output))
+                model=model, error=rec.error, output=output, dims=dims))
         shown = {rec.id for rec in records}
         self._details = {jid: d for jid, d in self._details.items()
                          if jid in shown}
         return tuple(out)
 
     def _detail_for(self, job_id: str) -> tuple[str | None,
-                                                tuple[str, str, str] | None]:
-        """(requested checkpoint, saved output) from the job detail —
-        one fetch answers both, cached for the record's life."""
-        if job_id in self._details:
-            return self._details[job_id]
-        detail = None
-        try:
-            detail = _get_json(self._base, f"/api/jobs/{job_id}")
-        except urllib.error.HTTPError:
-            pass  # evicted between list and detail: no name, no image
-        pair = (parse_job_checkpoint(detail) if detail else None,
-                parse_job_output(detail) if detail else None)
-        self._details[job_id] = pair
-        return pair
+                                                tuple[str, str, str] | None,
+                                                tuple[int, int] | None]:
+        """(requested checkpoint, saved output, its true dimensions)
+        from the job detail plus the preview prefetch — one detail
+        fetch answers name and image, cached for the record's life.
+        The dimensions need the image file itself (the jobs API
+        carries none), so the prefetch also fills the preview cache
+        the output icon opens; retried each poll while it has not
+        landed, never blocking on failure."""
+        entry = self._details.get(job_id)
+        if entry is None:
+            detail = None
+            try:
+                detail = _get_json(self._base, f"/api/jobs/{job_id}")
+            except urllib.error.HTTPError:
+                pass  # evicted between list and detail: no name, no image
+            entry = (parse_job_checkpoint(detail) if detail else None,
+                     parse_job_output(detail) if detail else None,
+                     None)
+        model, output, dims = entry
+        if output is not None and dims is None:
+            got = renders.preview(output[0], output[1], self._base)
+            if got is not None:
+                dims = got[1]
+            self._details[job_id] = (model, output, dims)
+        return model, output, dims
 
     def _mark_stopped(self) -> None:
         """Refused connection: the normal stopped state. The records

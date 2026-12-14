@@ -88,6 +88,11 @@ class OpenRenderOutput(_Intent):
 
 
 @dataclass(frozen=True)
+class DropRenderOutput(_Intent):
+    filenames: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class CancelJob(_Intent):
     id: str
 
@@ -117,6 +122,7 @@ Intent = (
     | OpenComfyUi
     | OpenComfyLog
     | OpenRenderOutput
+    | DropRenderOutput
     | CancelJob
     | CancelAllJobs
     | Free

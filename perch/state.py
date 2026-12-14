@@ -100,7 +100,10 @@ class JobRecord:
     requested, fetched from the job detail; None until it lands.
     `output` is the first image the detail's outputs list (filename,
     subfolder, "output") — completed renders only, None when the
-    workflow saved nothing."""
+    workflow saved nothing. `dims` is that output's true pixel size
+    (width, height), read from the image file itself via the preview
+    cache (the jobs API carries no dimensions) — None while the
+    prefetch has not landed, forever None without an output."""
 
     id: str
     status: str  # completed | failed | cancelled
@@ -110,6 +113,7 @@ class JobRecord:
     model: str | None
     error: str | None  # failed only, one line ("node: message")
     output: tuple[str, str, str] | None = None  # (filename, subfolder, type)
+    dims: tuple[int, int] | None = None  # the output's true (width, height)
 
 
 @dataclass(frozen=True)

@@ -18,13 +18,15 @@ of ever widening the window.
 The "More" expander holds the records list — every render the server
 still remembers, newest on top, as objects composed of the frozen bar
 (green = completed, red = failed or cancelled) and the outcome's text:
-completed keeps its steps, duration, and checkpoint line plus a small
-picture icon that opens the render's saved output; failed/cancelled
-show only the red status word, the exception (or the steps it died at)
-on hover. Five whole records fit; the wheel pages by one entry. The
-per-row X and the clear button hide records (view state over server
-truth — a ComfyUI restart empties the list for real). No pause state
-exists: upstream has no pause mechanism, and none is invented."""
+completed keeps its steps, duration, the saved output's file name and
+true pixel size, and the requested checkpoint line plus a small picture
+icon that opens the render's saved output; failed/cancelled show only
+the red status word, the exception (or the steps it died at) on hover.
+Five whole records fit; the wheel pages by one entry. The per-row X
+and the clear button hide records and delete their cached preview
+copies (view state over server truth — a ComfyUI restart empties the
+list for real). No pause state exists: upstream has no pause mechanism,
+and none is invented."""
 
 from __future__ import annotations
 
@@ -443,8 +445,9 @@ class ComfySection(Gtk.Box):
         """One terminal render as an object: the frozen bar (green =
         completed, red = failed/cancelled) and the outcome's text —
         completed: the small green output icon, steps, run duration,
-        and the requested checkpoint; failed/cancelled: the red status
-        word, the details on hover."""
+        the saved output's file name and pixel size, and the
+        requested checkpoint; failed/cancelled: the red status word,
+        the details on hover."""
         # spacing 0 and the trough centered in the X button's height:
         # the row reads as bar-then-text with no dead band between
         row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -472,7 +475,7 @@ class ComfySection(Gtk.Box):
         dismiss.add_css_class("rec-x")
         dismiss.set_has_frame(False)
         dismiss.set_tooltip_text("Hide this record")
-        dismiss.connect("clicked", lambda *_: self._dismiss(rec.id))
+        dismiss.connect("clicked", lambda *_: self._dismiss(rec))
         bar_row.append(dismiss)
         row.append(bar_row)
 
@@ -482,6 +485,13 @@ class ComfySection(Gtk.Box):
             parts.append(f"{rec.steps[0]}/{rec.steps[1]} steps")
         if info is not None:
             parts.append(info)
+        if rec.output is not None:
+            # the saved output's own name (extension intact) and its
+            # true pixel size, right after the run duration — what the
+            # icon opens, named like it sits on disk
+            parts.append(rec.output[0])
+            if rec.dims is not None:
+                parts.append(f"{rec.dims[0]}\u00d7{rec.dims[1]}")
         if rec.model is not None:
             parts.append(rec.model)
         joined = " · ".join(parts)
@@ -520,13 +530,20 @@ class ComfySection(Gtk.Box):
         label.add_css_class("detail")
         label.set_halign(Gtk.Align.START)
         label.set_ellipsize(Pango.EllipsizeMode.END)
-        label.set_tooltip_text(rec.model or rec.status)
+        # the full line on hover — the row ellipsizes long file names
+        label.set_tooltip_text(joined or rec.status)
         line.append(label)
         row.append(line)
         return row
 
-    def _dismiss(self, job_id: str) -> None:
-        self._dismissed.add(job_id)
+    def _dismiss(self, rec: state.JobRecord) -> None:
+        """Hide the row and take the cached preview with it — the X is
+        the owner's goodbye; view state and cache leave together. The
+        record itself stays server truth, only unseen."""
+        self._dismissed.add(rec.id)
+        if rec.output is not None:
+            self._on_intent(
+                intents.DropRenderOutput((rec.output[0],)), True)
         self._render_records()
 
     def _records_wheel(self, ctrl, dx: float, dy: float) -> bool:
@@ -558,6 +575,12 @@ class ComfySection(Gtk.Box):
         snap = self._last_snap
         if snap is not None:
             self._dismissed.update(rec.id for rec in snap.records)
+            # the eraser is every X at once: the rows hide and their
+            # cached previews go too
+            names = tuple(rec.output[0] for rec in snap.records
+                          if rec.output is not None)
+            if names:
+                self._on_intent(intents.DropRenderOutput(names), True)
         self._render_records()
 
     @staticmethod
