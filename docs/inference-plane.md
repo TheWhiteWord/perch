@@ -47,11 +47,12 @@ start it and nothing loads until a request asks for it (verified).
   service stays up, config re-read, the panel's SSE reconnects pick the
   new inventory up).
 
-### The seven models
+### The eight models
 
 | Model id | Engine | Backend | Group | Notes |
 |---|---|---|---|---|
 | `embedding` | llama.cpp | GPU/CPU fallback | persistent | reloads in ~1 s |
+| `qwen-35B-A3B` | llama.cpp | GPU ~15 GiB | exclusive | vision; thinking on/off only |
 | `qwen-27B-Q2` | llama.cpp | GPU ~14 GiB | exclusive | thinking on/off |
 | `qwen-27B-IQ4` | llama.cpp | GPU | exclusive | thinking on/off |
 | `glm46v-vision` | llama.cpp | GPU ~10.2 GiB | exclusive | vision; thinking on/off only |

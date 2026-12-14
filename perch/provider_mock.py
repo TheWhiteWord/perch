@@ -14,7 +14,7 @@ capture written by the live app (`PERCH_SNAPSHOT_DUMP`) replays
 byte-for-byte. A read or parse error keeps the last good state and
 names the field on stderr.
 
-States mirror the approved design with the real 7-model inventory.
+States mirror the approved design with the real 8-model inventory.
 VRAM numbers stand in for what the two
 live sources would report: fresh readings while a source is up, a stale
 one when both are blind (the `crash` state).
@@ -31,9 +31,10 @@ from gi.repository import GLib
 from perch import snapshot_codec, state
 from perch.provider import Provider, SnapshotCallback
 
-# The configured inventory (`docs/inference-plane.md` → The seven models).
+# The configured inventory (`docs/inference-plane.md` → The eight models).
 _INVENTORY = (
     ("embedding", state.ModelKind.EMBEDDING),
+    ("qwen-35B-A3B", state.ModelKind.CHAT),
     ("qwen-27B-Q2", state.ModelKind.CHAT),
     ("qwen-27B-IQ4", state.ModelKind.CHAT),
     ("glm46v-vision", state.ModelKind.VISION),

@@ -1,9 +1,10 @@
 # llama-swap API — the control surface (live-verified reference)
 
 **Target:** llama-swap **v279** (`8c8589e`, built 2026-12-04), the installed binary, run with the
-production config (`/mnt/AI/AI_Runtimes/llama-swap/config.yaml`, `:8080`, 7 models: 4 LLM on
+production config (`/mnt/AI/AI_Runtimes/llama-swap/config.yaml`, `:8080`, 8 models: 5 LLM on
 llama.cpp b13019, 3 audio.cpp; groups: persistent `embedding`, non-exclusive `Audio`, exclusive
-LLM/TTS). **Everything below was executed against a live instance on 2026-12-06** unless marked
+LLM/TTS — the fifth LLM, `qwen-35B-A3B`, was added to the config after the 2026-12-06 survey;
+count re-verified against the config 2026-12-14). **Everything below was executed against a live instance on 2026-12-06** unless marked
 *documented*. Route inventory cross-checked against v279's own source (read live through
 `/api/mcp` → `code__read`, `internal/server/server.go`).
 
