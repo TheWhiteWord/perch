@@ -27,7 +27,9 @@ scratch instance (`127.0.0.1:8181`, explicit
    loaded, `POST /api/models/unload` killed it like any other model (verified live). Affects the
    generation-script OOM guard (design: `docs/open/inference/oom-guard.md`): it will also drop
    `embedding` before a render; it reloads on the
-   next embeddings request (~1 s, adaptive GPU/CPU). Acceptable, but it was an open question —
+   next embeddings request (~1 s, CPU-only since 2026-12-14 — `--device
+   none`, zero VRAM; the old `-ngl 0` still cost a ~314 MiB CUDA context,
+   measured). Acceptable, but it was an open question —
    now settled: **spared by nothing; reload is cheap**.
 3. **Two unload response shapes:** `POST /api/models/unload` → `{"msg":"ok"}`;
    `POST /api/models/unload/{id}` → plain `OK`. Both 200 even when nothing is running.

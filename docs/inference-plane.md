@@ -51,7 +51,7 @@ start it and nothing loads until a request asks for it (verified).
 
 | Model id | Engine | Backend | Group | Notes |
 |---|---|---|---|---|
-| `embedding` | llama.cpp | GPU/CPU fallback | persistent | reloads in ~1 s |
+| `embedding` | llama.cpp | **CPU** (`--device none`) | persistent | zero VRAM (changed 2026-12-14 — was adaptive GPU/CPU); reloads in ~1 s |
 | `qwen-35B-A3B` | llama.cpp | GPU ~15 GiB | exclusive | vision; thinking on/off only |
 | `qwen-27B-Q2` | llama.cpp | GPU ~14 GiB | exclusive | thinking on/off |
 | `qwen-27B-IQ4` | llama.cpp | GPU | exclusive | thinking on/off |
