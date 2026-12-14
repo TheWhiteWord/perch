@@ -111,7 +111,7 @@ class PerchApp(Adw.Application):
 
     def do_activate(self) -> None:  # noqa: N802 — PyGObject vfunc naming
         window = Gtk.ApplicationWindow(application=self)
-        window.set_title("perch")
+        window.set_title("perch — demo" if self._demo else "perch")
         window.set_default_size(_WINDOW_WIDTH, -1)
         # popover-style shell: no titlebar (a floating close X instead),
         # the panel drawn as a translucent rounded card over the desktop
@@ -152,6 +152,25 @@ class PerchApp(Adw.Application):
         overlay.set_child(self._panel)
         overlay.add_overlay(close)
         window.set_child(overlay)
+        if self._demo:
+            # the demo must never be mistakable for the installed app:
+            # an amber DEMO pill at the card's top-left, the close
+            # button's mirrored twin — the tooltip carries what it is
+            # running (state source, no-op intents)
+            tag = Gtk.Label(label="DEMO")
+            tag.add_css_class("demo-tag")
+            tag.set_halign(Gtk.Align.START)
+            tag.set_valign(Gtk.Align.START)
+            tag.set_margin_top(4)
+            tag.set_margin_start(16)
+            source = (os.environ.get("PERCH_MOCK_FILE")
+                      or os.environ.get("PERCH_MOCK_STATE") or "cycle")
+            live = os.environ.get("PERCH_DEMO_LIVE_INTENTS") is not None
+            tag.set_tooltip_text(
+                f"Demo instance — state: {source}, intents "
+                f"{'live' if live else 'logged no-ops'}; closing the "
+                f"window ends the demo")
+            overlay.add_overlay(tag)
         # the app lives in the tray: closing the panel hides it, the app
         # keeps observing (it is never the thing that stops the machine)
         window.connect("close-request", self._on_close_request)        # visibility is the comfy poll cadence signal (1 s open, 5 s not)
@@ -412,4 +431,13 @@ def main() -> None:
         provider = ProviderHub()
     app = PerchApp(provider, start_hidden="--hidden" in sys.argv,
                    demo="--demo" in sys.argv)
+    if "--demo" in sys.argv:
+        # the first log line: what this instance is, what feeds it,
+        # and whether clicks execute — everything needed to tell it
+        # apart from the installed app when reading a log or a ps
+        source = (os.environ.get("PERCH_MOCK_FILE")
+                  or os.environ.get("PERCH_MOCK_STATE") or "cycle")
+        live = os.environ.get("PERCH_DEMO_LIVE_INTENTS") is not None
+        print(f"demo: id={_APP_ID_DEMO} state={source} "
+              f"intents={'live' if live else 'no-op'}", flush=True)
     sys.exit(app.run(None))

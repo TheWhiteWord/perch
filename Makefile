@@ -31,15 +31,22 @@ CONFIG    = $(CONFDIR)/perch.toml
 #              in as-is — the panel then replays exactly what live saw.
 #
 #              Runs from the repo, never the installed copy — nothing
-#              here touches ~/.local/lib/perch. LD_LIBRARY_PATH is
-#              cleared because editor-embedded terminals can inject a
-#              libstdc++ old enough to break GTK4 loading.
+#              here touches ~/.local/lib/perch. Output is teed to the
+#              state dir (perch/demo.log), so the last demo run can be
+#              read back without knowing how it was launched; the demo
+#              window is marked (amber DEMO pill, "perch — demo" title,
+#              no tray) and identifies itself in the log's first line.
+#              LD_LIBRARY_PATH is cleared because editor-embedded
+#              terminals can inject a libstdc++ old enough to break
+#              GTK4 loading.
 
 STATE ?= demo/state.json
 
 demo:
+	@mkdir -p $${XDG_STATE_HOME:-$$HOME/.local/state}/perch
 	env -u LD_LIBRARY_PATH PERCH_PROVIDER=mock PERCH_MOCK_FILE=$(STATE) \
-	python3 -m perch --demo
+	python3 -m perch --demo 2>&1 | \
+	tee $${XDG_STATE_HOME:-$$HOME/.local/state}/perch/demo.log
 
 install:
 	@mkdir -p $(LIB) $(BINDIR) $(APPS) $(AUTOSTART) $(ICONS) $(CONFDIR)

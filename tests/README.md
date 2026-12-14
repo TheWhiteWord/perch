@@ -57,3 +57,30 @@ state and UI work you can watch on screen. The convention:
   codec (`perch/snapshot_codec.py`) is generic over the dataclasses, so the
   format cannot drift from the contract. `tests/unit/test_snapshot_codec.py`
   is the lock on that.
+
+### Telling the demo apart (and debugging it)
+
+The demo is marked everywhere the live app is not, so a glance — yours or the agent's —
+is enough:
+
+| Surface | Live app | Demo |
+|---|---|---|
+| Window top-left | (nothing) | amber `DEMO` pill (tooltip: state source, intent mode) |
+| Window title | `perch` | `perch — demo` |
+| Tray ring | yes | never |
+| Process list | `python3 -m perch` | `python3 -m perch --demo` |
+| Log lines | `intent: …` | first line `demo: id=… state=… intents=…`, then `demo intent: …` |
+
+Debugging recipe:
+
+```sh
+pgrep -fa 'python3 -m perch'          # --demo marks the harness; no flag = live
+tail -f ~/.local/state/perch/demo.log # make demo tees here (last run wins)
+make demo                             # relaunch; closing the window ends it
+```
+
+The demo log is self-describing: the first line names the D-Bus id, the state source and
+whether intents execute; `PERCH_MOCK_FILE` parse errors keep the last good state and name
+the offending field; every click is logged (`demo intent: …`, or `intent: …` when
+`PERCH_DEMO_LIVE_INTENTS=1`). The state itself is plain JSON — read `demo/state.json`
+(or your `STATE=` file) to see exactly what the panel is being fed.
