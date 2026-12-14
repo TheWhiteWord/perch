@@ -182,10 +182,13 @@ That runs the real panel from the repo beside the installed app: its
 own D-Bus id, no tray icon (closing the window ends it), an amber DEMO
 pill marking the window, and intents as logged no-ops — state work can
 never stop the real services (`PERCH_DEMO_LIVE_INTENTS=1` opts into
-real execution). The state is a snapshot JSON (`demo/state.json`, or
-`make demo STATE=<path>`), re-read every second — edit the file, save,
-the panel follows; a broken save keeps the last good state and names
-the field. A state captured from the live app
+real execution). The state is a snapshot JSON, re-read every second —
+edit the file, save, the panel follows; a broken save keeps the last
+good state and names the field. Without `STATE=` the default state is
+generated fresh from the mock's current code on every launch (into
+the state dir, `perch/demo-state.json`) — the demo always mirrors the
+app as it is now; `make demo STATE=<path>` runs your own file, and a
+state captured from the live app
 (`PERCH_SNAPSHOT_DUMP=<path> perch`) replays byte-for-byte, so demo
 data can be live data. Without a file the mock cycles the six
 render-matrix states every 4 s (`normal → preloading → down → paused →

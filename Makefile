@@ -25,10 +25,19 @@ CONFIG    = $(CONFDIR)/perch.toml
 #              it), and intents logged as no-ops — state work can never
 #              stop the real services (PERCH_DEMO_LIVE_INTENTS=1 opts
 #              into real execution for side-effect tests). The state is
-#              STATE (default demo/state.json), re-read every second:
-#              edit the file, save, the panel follows. A state captured
-#              from the live app (PERCH_SNAPSHOT_DUMP=path perch) drops
-#              in as-is — the panel then replays exactly what live saw.
+#              re-read every second: edit the file, save, the panel
+#              follows. A state captured from the live app
+#              (PERCH_SNAPSHOT_DUMP=path perch) drops in as-is — the
+#              panel then replays exactly what live saw.
+#
+#              The state file: with STATE=<path> yours is used
+#              untouched; without one, a fresh default is generated
+#              from the mock's current code on every launch into the
+#              state dir (perch/demo-state.json) — the demo always
+#              mirrors the app as it is now, never a committed file to
+#              remember updating (that was the drift). Edit the
+#              generated one live; keep a state you like as your own
+#              file and pass STATE=next time.
 #
 #              Runs from the repo, never the installed copy — nothing
 #              here touches ~/.local/lib/perch. Output is teed to the
@@ -40,11 +49,16 @@ CONFIG    = $(CONFDIR)/perch.toml
 #              terminals can inject a libstdc++ old enough to break
 #              GTK4 loading.
 
-STATE ?= demo/state.json
+AUTO_STATE = $${XDG_STATE_HOME:-$$HOME/.local/state}/perch/demo-state.json
+DEMO_STATE = $(if $(STATE),$(STATE),$(AUTO_STATE))
 
 demo:
-	@mkdir -p $${XDG_STATE_HOME:-$$HOME/.local/state}/perch
-	env -u LD_LIBRARY_PATH PERCH_PROVIDER=mock PERCH_MOCK_FILE=$(STATE) \
+	@mkdir -p "$$(dirname "$(DEMO_STATE)")"
+ifeq ($(origin STATE),undefined)
+	@env -u LD_LIBRARY_PATH python3 -c "from perch import provider_mock, snapshot_codec; snapshot_codec.write_atomic('$(AUTO_STATE)', provider_mock._state('comfy-batch'))"
+	@echo "demo state generated fresh: $(AUTO_STATE)"
+endif
+	env -u LD_LIBRARY_PATH PERCH_PROVIDER=mock PERCH_MOCK_FILE="$(DEMO_STATE)" \
 	python3 -m perch --demo 2>&1 | \
 	tee $${XDG_STATE_HOME:-$$HOME/.local/state}/perch/demo.log
 

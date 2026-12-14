@@ -43,12 +43,15 @@ state and UI work you can watch on screen. The convention:
   `PERCH_DEMO_LIVE_INTENTS=1` for the tests that need real side effects
   (e.g. the preview-cache deletion probe); note the in-flight button pulse
   never settles in demo mode — the state never flips.
-- **The state is a JSON file, live-reloaded.** `make demo` reads
-  `demo/state.json` (`make demo STATE=<path>` for your own), re-read every
-  second: edit the file, save, the panel follows. A half-edited or broken
-  save keeps the last good state and names the offending field on stderr.
-  The shape is exactly the state contract (`perch/state.py`); fields with
-  defaults may be omitted.
+- **The state is a JSON file, live-reloaded.** Without `STATE=`, `make demo`
+  generates a fresh default from the mock's current code on every launch
+  (into the state dir, `perch/demo-state.json`) — the demo always mirrors the
+  app as it is now, never a committed file to remember updating. It is
+  re-read every second: edit the file, save, the panel follows. A half-edited
+  or broken save keeps the last good state and names the offending field on
+  stderr. `make demo STATE=<path>` runs your own file, untouched by the
+  generator. The shape is exactly the state contract (`perch/state.py`);
+  fields with defaults may be omitted.
 - **Captured live states replay byte-for-byte** — the anti-drift rule. Run
   the installed app with `PERCH_SNAPSHOT_DUMP=<path> perch` and every
   combined snapshot is written there (atomically, once per push); when the
@@ -82,5 +85,6 @@ make demo                             # relaunch; closing the window ends it
 The demo log is self-describing: the first line names the D-Bus id, the state source and
 whether intents execute; `PERCH_MOCK_FILE` parse errors keep the last good state and name
 the offending field; every click is logged (`demo intent: …`, or `intent: …` when
-`PERCH_DEMO_LIVE_INTENTS=1`). The state itself is plain JSON — read `demo/state.json`
-(or your `STATE=` file) to see exactly what the panel is being fed.
+`PERCH_DEMO_LIVE_INTENTS=1`). The state itself is plain JSON — read the generated
+`~/.local/state/perch/demo-state.json` (or your `STATE=` file) to see exactly what the
+panel is being fed.
