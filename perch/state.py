@@ -2,8 +2,7 @@
 
 Snapshots are immutable and stateless: every frame the UI renders comes
 fresh from a provider, never from panel-side memory. Field sources and
-display mapping: `research/capabilities.md`, `specs/ui-design.md` →
-Contract mapping.
+display mapping: `docs/app.md` → The contract.
 
 `read_at` is `time.monotonic()` seconds — the provider hub picks the
 freshest of the two device-wide card readings by comparing them.

@@ -384,7 +384,7 @@ Polling is free; no subscription is needed on cost grounds.
   excluded from the panel: node schemas, UI config, disk inventory; not state.
 - **`POST /api/jobs/{id}/cancel`** — live-verified (§ Cancel + free): `200
   {"cancelled": true}`, terminal status `cancelled`; in perch's contract by
-  decision (`specs/ui-design.md` → Intents).
+  decision (`docs/app.md` → Intents).
 - **No tests added** — research task; transcripts here are the durable record, raw captures
   in `/tmp` were deleted after write-up.
 

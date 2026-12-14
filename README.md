@@ -176,7 +176,7 @@ call on a worker thread. Details: [`docs/app.md`](docs/app.md).
 | [`docs/design-intent.md`](docs/design-intent.md) | What perch is, what it refuses to be |
 | [`docs/app.md`](docs/app.md) | The app: architecture, data contract, run/install, verified behavior |
 | [`docs/inference-plane.md`](docs/inference-plane.md) | The environment perch runs against (llama-swap, ComfyUI) |
-| [`specs/directives.md`](specs/directives.md) | Engineering rules that govern all code in this repo |
+| [`docs/directives.md`](docs/directives.md) | Engineering rules that govern all code in this repo |
 | [`tests/README.md`](tests/README.md) | The test conventions, including the live panel demo harness |
 | [`docs/open/`](docs/open/README.md) | Unresolved items, one file each |
 

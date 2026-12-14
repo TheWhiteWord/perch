@@ -14,8 +14,8 @@ capture written by the live app (`PERCH_SNAPSHOT_DUMP`) replays
 byte-for-byte. A read or parse error keeps the last good state and
 names the field on stderr.
 
-States mirror the approved mockup (`specs/perch_approach_b_final_candidate.html`)
-with the real 7-model inventory. VRAM numbers stand in for what the two
+States mirror the approved design with the real 7-model inventory.
+VRAM numbers stand in for what the two
 live sources would report: fresh readings while a source is up, a stale
 one when both are blind (the `crash` state).
 """

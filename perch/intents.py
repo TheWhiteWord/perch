@@ -2,7 +2,7 @@
 
 The UI emits these and nothing else; execution lives in `executors/`
 (wired by `app.py`, never in `ui/`). The names are frozen
-(`specs/ui-design.md` → Intents).
+(`docs/app.md` → Intents).
 """
 
 from __future__ import annotations

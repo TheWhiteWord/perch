@@ -1,9 +1,9 @@
 """Swap intent execution — HTTP and OS actions live here only.
 
-One function per intent (`specs/ui-design.md` → Intents); `app.py`
+One function per intent (`docs/app.md` → Intents); `app.py`
 calls these on a worker thread and never in `ui/`. Every action maps
 1:1 to a public llama-swap endpoint or a standard OS operation
-(`research/capabilities.md`); results are reflected by the next
+(`docs/llama-swap-api.md`); results are reflected by the next
 snapshot (the provider's SSE/activity poll surfaces failures within
 seconds), so these functions log and raise, never poke UI state —
 the only exception is the panel-owned pending window a swap start

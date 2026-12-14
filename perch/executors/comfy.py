@@ -1,6 +1,6 @@
 """ComfyUI intent execution — subprocess and HTTP live here only.
 
-One function per intent (`specs/ui-design.md` → Intents); `app.py`
+One function per intent (`docs/app.md` → Intents); `app.py`
 calls these on a worker thread, never in `ui/`. ComfyUI exposes no
 error surface to poll (unlike swap's activity log), so the stop path
 reports its own typed feedback — the comfy-cli envelope — through the

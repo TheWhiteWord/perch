@@ -5,8 +5,10 @@ right now, what it is using, and the buttons to change it. It observes and
 acts through the upstream services' own APIs (llama-swap `:8080`,
 ComfyUI `:8188`); it owns no state and no lifecycle.
 
-Design: `specs/ui-design.md` (decided, with `specs/perch_approach_b_final_candidate.html`
-as the visual source). Engineering rules: `specs/directives.md`.
+Design: the implemented panel itself, described below (the design-time
+specs and research artifacts were retired once the implementation
+landed; the live-verified API references are `docs/llama-swap-api.md`
+and `docs/comfyui-api.md`). Engineering rules: `docs/directives.md`.
 
 ## Run
 
@@ -39,7 +41,7 @@ startup does), and the grid icon into
 `~/.local/share/icons/hicolor/scalable/apps/` (the shell resolves grid
 icons from the icon theme, not from the app's runtime search path; the
 installed file is a placeholder for the commissioned full-color icon,
-`specs/icon-spec.md`, which replaces it by swapping the file and the
+which replaces it by swapping the file and the
 `Icon=` key). `make uninstall` removes every file.
 
 The desktop entries run the `perch` command — the working directory is
@@ -271,7 +273,8 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 ## The contract — what each field feeds
 
 Backend providers parse into exactly these fields and discard everything
-else at the boundary (source rows: `research/capabilities.md`).
+else at the boundary (sources: `docs/llama-swap-api.md`,
+`docs/comfyui-api.md`).
 
 **`CardReading`** — device-wide VRAM (no per-model numbers exist):
 `used_gib`/`total_gib` → ring gauge + usage bar; `read_at` (monotonic) →

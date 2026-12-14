@@ -3,7 +3,7 @@
 One file per unresolved question, verification, or decision — the facts live in
 the docs; only what is *not yet settled* lives here. Every file states the
 question, why it matters, and how to settle it. When an item is settled, fold the
-outcome into the relevant doc (`docs/`, `research/capabilities.md`) and delete
+outcome into the relevant doc (`docs/`) and delete
 the file.
 
 ## Categories

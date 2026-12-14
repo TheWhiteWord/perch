@@ -30,4 +30,4 @@ trap) matters at all there. This run also settles the middle-click
 The interaction spec for the tray differs per desktop if click semantics differ.
 The safe bound is already fixed: the design must at minimum work under the
 verified GNOME X11 semantics — anything COSMIC adds can only refine, not break,
-it (`research/capabilities.md` → Platform constraints).
+it (`docs/stack-and-deps.md` → Top bar).

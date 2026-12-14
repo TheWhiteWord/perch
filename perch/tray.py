@@ -33,8 +33,8 @@ WATCHER = "org.kde.StatusNotifierWatcher"
 
 _ICON_SIZES = (16, 24, 32, 48, 64)
 
-# Mockup palette (`specs/perch_approach_b_final_candidate.html` → trayIcon):
-# neutral = text-primary, warning/danger = fill-warning/fill-danger.
+# Palette from the approved design (neutral = text-primary,
+# warning/danger = fill-warning/fill-danger):
 _NEUTRAL = (0.96, 0.96, 0.96)
 _WARNING = (0.98, 0.70, 0.08)  # #fbb315
 _DANGER = (0.78, 0.22, 0.22)  # #c83839

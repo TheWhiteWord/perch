@@ -73,11 +73,12 @@ The research questions this project opened with are settled — every endpoint
 enumerated and called live, the stack chosen and costed, the desktop surface
 verified. The answers are documented, not assumed:
 
-- **What the panel can show and do** — `research/capabilities.md` (the distilled
-  inventory, including what a panel *cannot* show).
+- **What the panel can show and do** — `docs/app.md` (the contract: what each
+  field feeds, and the honest limits), with the capability evidence in the
+  live-verified API references.
 - **The evidence** — `docs/llama-swap-api.md`, `docs/comfyui-api.md` (live
   transcripts), `docs/stack-and-deps.md` (stack decision + cost).
 - **The environment** — `docs/inference-plane.md` (what the machine runs and
   how it is wired).
 - **Still unresolved** — `docs/open/` (one file per open item, by category).
-- **Engineering rules** — `specs/directives.md`.
+- **Engineering rules** — `docs/directives.md`.

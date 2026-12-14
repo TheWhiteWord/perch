@@ -12,7 +12,7 @@
 - **Parse at the boundary:** Validate and convert raw upstream JSON into minimal, strictly typed internal view/domain structs right at the client boundary. Discard unused upstream fields immediately.
 - **Pure presentation:** UI components/views take read-only state and emit user intents. They must never perform HTTP requests, build URLs, parse raw JSON, or inspect service internals.
 - **Explicit error states:** Never silently swallow network, timeout, or parse errors, and never treat "request failed" as "nothing is running". Distinguish clearly between `idle/empty` and `unreachable/error`.
-- **No speculative features:** Only build what is decided in `specs/`. Do not add config flags, caching layers, fallbacks, or "for later" hooks unless explicitly asked.
+- **No speculative features:** Only build what is decided — `docs/design-intent.md` and `docs/app.md` are the decided record. Do not add config flags, caching layers, fallbacks, or "for later" hooks unless explicitly asked.
 - **Small, cohesive files:** Prefer small, single-responsibility modules with shallow call stacks. If a function mixes I/O, data transformation, and UI formatting, split it.
 
 ### 3. Comment Hygiene
@@ -22,5 +22,5 @@
 - **Boundary-only docs:** Document module entry points and external data contracts concisely. Skip boilerplate docstrings on self-explanatory helpers and UI components.
 
 ### 4. Agent Workflow Rules
-- **Do not guess upstream APIs:** Never invent or assume `llama-swap` or `ComfyUI` endpoint paths, query params, status codes, or response fields from memory. Check `research/` and `specs/` first; if undocumented, flag it as needing live verification rather than guessing.
+- **Do not guess upstream APIs:** Never invent or assume `llama-swap` or `ComfyUI` endpoint paths, query params, status codes, or response fields from memory. Check the live-verified references (`docs/llama-swap-api.md`, `docs/comfyui-api.md`) first; if undocumented, flag it as needing live verification rather than guessing.
 - **Minimum viable diff:** Make the smallest clean change that solves the current task. Do not refactor unrelated code unless asked.
