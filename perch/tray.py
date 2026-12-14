@@ -6,9 +6,17 @@ surface is in `docs/stack-and-deps.md` → Top bar and
 are load-bearing here: the host drops items without a `Menu` property,
 and single left-click is dead there by the host's rule — double-click is
 the activation. The `Menu` property points at a minimal hand-rolled
-`com.canonical.dbusmenu` server (one item: Quit) — right-click opens it;
-quitting stops perch only, never anything perch spawned (setsid children
-outlive it).
+`com.canonical.dbusmenu` server whose items follow the panel's state:
+Show perch when hidden, Hide + Bring to front when visible, Quit
+always. The Show item carries the host's own click timestamp, the one
+activation right a Wayland compositor grants a tray click. Raising a
+buried panel goes through the same right: the GNOME host mints an
+xdg-activation token per click and pushes it via
+`ProvideXdgActivationToken` before dispatching the click itself — the
+app redeems it as the window's startup-id, so `present()` raises the
+window in place (a bare present() from a D-Bus call gets the "perch
+is ready" attention demand instead — verified live). Quitting stops
+perch only, never anything perch spawned (setsid children outlive it).
 
 The ring is the same gauge the panel header shows, re-rendered per
 snapshot (arc = VRAM used of the card; danger = swap unreachable,
@@ -69,6 +77,9 @@ _NODE_XML = """
       <arg type="i" direction="in" name="delta"/>
       <arg type="s" direction="in" name="orientation"/>
     </method>
+    <method name="ProvideXdgActivationToken">
+      <arg type="s" direction="in" name="token"/>
+    </method>
     <signal name="NewTitle"/>
     <signal name="NewIcon"/>
     <signal name="NewToolTip"/>
@@ -80,13 +91,14 @@ _NODE_XML = """
 """
 
 # The right-click menu: a minimal hand-rolled `com.canonical.dbusmenu`
-# server with a single static item — Quit. The core client surface the
-# hosts exercise (GetLayout, Event, AboutToShow, GetGroupProperties,
-# GetProperty) is implemented; the layout never changes, so no update
-# signal is ever needed. The signatures match the installed host's
-# interface XML byte-for-byte — GDBus validates calls against the
-# SERVER's registration, so a timestamp declared `x` where the host
-# sends `u` rejects the click before any handler runs (verified live).
+# server with a small state-following item set — Show perch when the
+# panel is hidden; Hide + Bring to front when it is visible; Quit
+# always. AboutToShow answers "refetch" so every open reads the
+# current set; the layout needs no update signal. The signatures match
+# the installed host's interface XML byte-for-byte — GDBus validates
+# calls against the SERVER's registration, so a timestamp declared `x`
+# where the host sends `u` rejects the click before any handler runs
+# (verified live).
 _MENU_XML = """
 <node>
   <interface name="com.canonical.dbusmenu">
@@ -129,13 +141,30 @@ _MENU_XML = """
 </node>
 """
 
-_MENU_QUIT_ID = 1
-_MENU_ITEM_PROPS = {
-    "type": GLib.Variant("s", "standard"),
-    "label": GLib.Variant("s", "Quit perch"),
-    "enabled": GLib.Variant("b", True),
-    "visible": GLib.Variant("b", True),
+_MENU_SHOW_ID = 1   # panel hidden: open it
+_MENU_HIDE_ID = 2   # panel visible: close it to the tray
+_MENU_FRONT_ID = 3  # panel visible but buried: raise it
+_MENU_QUIT_ID = 4
+
+# the item set follows the panel's visibility — hidden shows Show,
+# visible shows Hide + Bring to front; Quit is always last
+_MENU_LABELS = {
+    _MENU_SHOW_ID: "Show perch",
+    _MENU_HIDE_ID: "Hide perch",
+    _MENU_FRONT_ID: "Bring to front",
+    _MENU_QUIT_ID: "Quit perch",
 }
+
+
+def _menu_item(item_id: int) -> dict:
+    """One standard item's property set — the only shape the hosts
+    exercise (label, enabled, visible)."""
+    return {
+        "type": GLib.Variant("s", "standard"),
+        "label": GLib.Variant("s", _MENU_LABELS[item_id]),
+        "enabled": GLib.Variant("b", True),
+        "visible": GLib.Variant("b", True),
+    }
 _MENU_OBJ_PROPS = {
     "Version": GLib.Variant("u", 3),
     "TextDirection": GLib.Variant("s", "ltr"),
@@ -186,10 +215,18 @@ def ring_pixmap_args(size: int, frac: float, color, dim: bool):
 class TrayItem:
     """Owns the bus name, serves the SNI interface, renders the ring."""
 
-    def __init__(self, on_activate, on_secondary, on_quit):
+    def __init__(self, on_activate, on_secondary, on_show, on_hide,
+                 on_front, on_quit):
         self._on_activate = on_activate
         self._on_secondary = on_secondary
+        self._on_show = on_show
+        self._on_hide = on_hide
+        self._on_front = on_front
         self._on_quit = on_quit
+        self._panel_visible = False
+        # compositor activation token pushed by the host right before
+        # it dispatches a click; consumed on use
+        self._activation_token = None
         self._conn = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         self._props = {
             "Category": GLib.Variant("s", "SystemServices"),
@@ -270,6 +307,23 @@ class TrayItem:
             self._conn.signal_unsubscribe(self._sub_id)
             self._sub_id = 0
 
+    def set_panel_visible(self, visible: bool) -> None:
+        """The item set follows the panel's visibility (hidden shows
+        Show, visible shows Hide + Bring to front) — kept here so
+        GetLayout serves the current set; AboutToShow answers
+        'refetch', so every menu open reads it fresh."""
+        self._panel_visible = visible
+
+    def take_activation_token(self) -> str | None:
+        """Consume the host's activation token, if one was pushed."""
+        token = self._activation_token
+        self._activation_token = None
+        return token
+
+    def _current_ids(self) -> list:
+        return ([_MENU_SHOW_ID, _MENU_QUIT_ID] if not self._panel_visible
+                else [_MENU_HIDE_ID, _MENU_FRONT_ID, _MENU_QUIT_ID])
+
     # --- D-Bus plumbing ------------------------------------------------
 
     def _handle_call(self, conn, sender, path, iface, method, params, invocation):
@@ -291,6 +345,13 @@ class TrayItem:
             invocation.return_value(None)
         elif method == "SecondaryActivate":
             self._on_secondary()
+            invocation.return_value(None)
+        elif method == "ProvideXdgActivationToken":
+            # GNOME's host mints this on each click (menu items,
+            # Activate, SecondaryActivate) and sends it before the
+            # click itself — D-Bus ordering guarantees it is stored
+            # before the Event/Activate handler runs
+            self._activation_token = params.unpack()[0]
             invocation.return_value(None)
         elif method == "Scroll":
             invocation.return_value(None)
@@ -324,32 +385,48 @@ class TrayItem:
                 invocation.return_value(GLib.Variant(
                     "(u(ia{sv}av))", (1, (parent, {}, []))))
                 return
-            quit_item = GLib.Variant(
-                "(ia{sv}av)", (_MENU_QUIT_ID, dict(_MENU_ITEM_PROPS), []))
+            items = [
+                GLib.Variant("(ia{sv}av)", (mid, _menu_item(mid), []))
+                for mid in self._current_ids()
+            ]
             invocation.return_value(GLib.Variant(
-                "(u(ia{sv}av))", (1, (0, {}, [quit_item]))))
+                "(u(ia{sv}av))", (1, (0, {}, items))))
         elif method == "GetGroupProperties":
             ids = params.unpack()[0]
-            rows = ([(_MENU_QUIT_ID, dict(_MENU_ITEM_PROPS))]
-                    if _MENU_QUIT_ID in ids else [])
+            rows = [(mid, _menu_item(mid))
+                    for mid in _MENU_LABELS if mid in ids]
             invocation.return_value(GLib.Variant("(a(ia{sv}))", (rows,)))
         elif method == "GetProperty":
             item_id, name = params.unpack()
-            if item_id == _MENU_QUIT_ID and name in _MENU_ITEM_PROPS:
-                invocation.return_value(GLib.Variant(
-                    "(v)", (_MENU_ITEM_PROPS[name],)))
-            else:
-                invocation.return_dbus_error(
-                    "org.freedesktop.DBus.Error.InvalidArgs",
-                    f"No such property {name}",
-                )
+            if item_id in _MENU_LABELS:
+                props = _menu_item(item_id)
+                if name in props:
+                    invocation.return_value(GLib.Variant(
+                        "(v)", (props[name],)))
+                    return
+            invocation.return_dbus_error(
+                "org.freedesktop.DBus.Error.InvalidArgs",
+                f"No such property {name}",
+            )
         elif method == "Event":
-            item_id, event_id = params.unpack()[:2]
-            if item_id == _MENU_QUIT_ID and event_id == "clicked":
-                self._on_quit()
+            item_id, event_id, _data, timestamp = params.unpack()
+            if event_id == "clicked":
+                if item_id == _MENU_SHOW_ID:
+                    # the host's own click time — the activation right a
+                    # bare D-Bus present() does not have on Wayland
+                    self._on_show(timestamp)
+                elif item_id == _MENU_HIDE_ID:
+                    self._on_hide()
+                elif item_id == _MENU_FRONT_ID:
+                    self._on_front(timestamp)
+                elif item_id == _MENU_QUIT_ID:
+                    self._on_quit()
             invocation.return_value(None)
         elif method == "AboutToShow":
-            invocation.return_value(GLib.Variant("(b)", (False,)))
+            # always refetch: the item set follows the panel's
+            # visibility, and this is the one refresh point the
+            # protocol offers without update signals
+            invocation.return_value(GLib.Variant("(b)", (True,)))
         else:
             invocation.return_dbus_error(
                 "org.freedesktop.DBus.Error.UnknownMethod", method

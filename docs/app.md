@@ -140,16 +140,34 @@ re-emits `NewIcon`/`NewToolTip`, which the host answers by reloading the
 pixmap (visible as hover/tooltip flicker). Identical signatures are
 skipped, and it runs no timer of its own.
 
-- **Double-click → `Activate` → presents the panel** (GNOME's host
+- **Double-click → `Activate` → opens the panel** (GNOME's host
   leaves single left-click dead). Middle-click (`SecondaryActivate`)
-  also presents.
-- **Right-click → the quit menu**: a minimal hand-rolled
-  `com.canonical.dbusmenu` server (`tray.py`) with a single
-  "Quit perch" item. The method signatures match the installed host's
-  interface XML byte-for-byte — GDBus validates calls against the
-  server's registration, so a `timestamp` declared `x` where the host
-  sends `u` rejects the click before any handler runs (verified live).
-  Quit stops perch only: spawned services (setsid) keep running.
+  does the same. When the panel is already open but covered, the
+  same handler raises it in place via the activation token (below) —
+  no remap, no position loss.
+- **Right-click → the tray menu**: a minimal hand-rolled
+  `com.canonical.dbusmenu` server (`tray.py`) whose items follow the
+  panel's state — hidden: "Show perch" + "Quit perch"; visible:
+  "Hide perch" + "Bring to front" + "Quit perch". Every menu open
+  refetches the item set (`AboutToShow` → refetch), and window
+  visibility notifies the item set directly, so the labels never
+  drift. Show opens the panel with the host's own click timestamp;
+  "Bring to front" raises a buried panel in place: the GNOME host
+  mints an xdg-activation token per click and pushes it via the
+  `ProvideXdgActivationToken` SNI method before dispatching the
+  click, and the app redeems it as the window's startup-id so
+  `present()` carries a real activation right — the only thing
+  Wayland honors for stealing focus (a bare present() gets the
+  "perch is ready" attention demand, and remapping resets the
+  compositor's placement — both verified live). Without a token
+  (X11, other hosts) the fallback is `present_with_time` with the
+  click's timestamp, which X11 honors directly. The method
+  signatures match the installed host's interface XML byte-for-byte —
+  GDBus validates calls against the server's registration, so a
+  `timestamp` declared `x` where the host sends `u` rejects the click
+  before any handler runs (verified live). Hide just hides the
+  window; Quit stops perch only: spawned services (setsid) keep
+  running.
 - The `Menu` property points at that menu — the host drops items
   without it (`docs/stack-and-deps.md` → Top bar).
 - No watcher on the bus → logged once, the panel still works;
@@ -261,7 +279,7 @@ providers (live adapters) → provider_hub          ui/ (pure presentation)
 | `app.py` | Application lifecycle, provider→UI wiring, intent dispatch to executors |
 | `executors/swap.py` | Swap intents → swap API calls + daemon lifecycle |
 | `executors/comfy.py` | ComfyUI intents → spawn / comfy-cli stop / cancel / free |
-| `tray.py` | SNI tray item: ring icon, registration, Activate handling; the right-click quit menu (minimal hand-rolled dbusmenu) |
+| `tray.py` | SNI tray item: ring icon, registration, Activate handling; the right-click tray menu (Show / Hide / Bring to front / Quit — items follow panel state, hand-rolled dbusmenu) |
 | `ui/panel.py` | Popover composition: header, banners, both sections |
 | `ui/card_room.py` | VRAM ring gauge + usage bar (grey; yellow for active work or >85%; stale dim) |
 | `ui/lights.py` | Indicator light + busy pulse, queue-depth dots |

@@ -200,6 +200,8 @@ class PerchApp(Adw.Application):
             self.hold()
             self._tray = TrayItem(
                 on_activate=self._show_panel, on_secondary=self._show_panel,
+                on_show=lambda ts: self._present_panel(ts),
+                on_hide=self._hide_panel, on_front=self._raise_panel,
                 on_quit=self._quit,
             )
         self._provider.start(self._on_snapshot)
@@ -275,14 +277,69 @@ class PerchApp(Adw.Application):
         _window.hide()
         return True
 
-    def _on_visibility(self, window, _pspec) -> None:
-        if isinstance(self._provider, ProviderHub):
-            self._provider.set_panel_visible(window.get_visible())
+    def _show_panel(self, timestamp: int | None = None) -> None:
+        # Activate / middle-click: open when hidden; when visible but
+        # buried, raise (the menu's Show is the open path only — its
+        # label and the extra items follow the panel's state)
+        if self._window is not None and self._window.get_visible():
+            self._raise_panel()
+        else:
+            self._present_panel(timestamp)
 
-    def _show_panel(self) -> None:
-        if self._window is not None:
+    def _present_panel(self, timestamp: int | None = None) -> None:
+        """Open from hidden — a fresh map is its own event, so the
+        compositor places it on top (the timestamp, the menu host's
+        own click time, makes it exact where it counts, X11)."""
+        if self._window is None:
+            return
+        if timestamp is not None:
+            self._window.present_with_time(timestamp)
+        else:
             self._window.present()
-            self._schedule_top_right()
+        self._schedule_top_right()
+
+    def _hide_panel(self) -> None:
+        if self._window is not None:
+            self._window.hide()
+
+    def _raise_panel(self, timestamp: int | None = None) -> None:
+        """Bring a buried panel to the front, in place. Wayland grants
+        a client no right to steal focus: a bare present() from a
+        D-Bus call gets the "perch is ready" attention demand, and
+        remapping (hide + present) raises but resets the compositor's
+        placement (both verified live). The one activation right is
+        the xdg-activation token the tray host mints per click and
+        pushes over D-Bus; redeemed as the window's startup-id,
+        present() raises in place (verified live on this session).
+        Hosts that push no token get the X11 path: the click's own
+        timestamp, which X11 honors directly."""
+        if self._window is None:
+            return
+        token = (self._tray.take_activation_token()
+                 if self._tray is not None else None)
+        surface = self._window.get_surface()
+        if token is not None and surface is not None and \
+                not isinstance(surface, GdkX11.X11Surface):
+            surface.set_startup_id(token)
+            self._window.present()
+            # the activate request is sent inside present(); a spent
+            # token would be replayed by every later present, so clear
+            # it — with "" through the surface API: a NULL clear via
+            # Gtk.Window runs GTK's startup_id_is_fake() on NULL and
+            # segfaults (verified live: python3 segfault at 0 in libc)
+            surface.set_startup_id("")
+        elif timestamp is not None:
+            self._window.present_with_time(timestamp)
+        else:
+            self._window.present()
+
+    def _on_visibility(self, window, _pspec) -> None:
+        visible = window.get_visible()
+        if isinstance(self._provider, ProviderHub):
+            self._provider.set_panel_visible(visible)
+        # the tray menu's items follow the panel's state
+        if self._tray is not None:
+            self._tray.set_panel_visible(visible)
 
     def _quit(self) -> None:
         # defer: this runs inside the D-Bus Event handler — the
