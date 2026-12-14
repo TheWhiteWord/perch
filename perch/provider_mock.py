@@ -20,7 +20,7 @@ import time
 
 from gi.repository import GLib
 
-from perch import state
+from perch import renders, state
 from perch.provider import Provider, SnapshotCallback
 
 # The configured inventory (`docs/inference-plane.md` → The seven models).
@@ -70,11 +70,42 @@ def _comfy(running=True, job=None, depth=0, started=None, progress=None,
 _MODEL = "SDXL/JuggernautXL.safetensors"
 
 
+def _cached_outputs() -> tuple[tuple[str, tuple[int, int] | None], ...]:
+    """The real preview cache's entries (name, its true dimensions) —
+    dev-only affordance: when the cache holds files, the mock's green
+    records point at names that actually exist, so the X and the
+    eraser exercise the real deletion and the icon opens the real
+    copy. An empty (or missing) cache falls back to the invented
+    names, as before."""
+    try:
+        names = sorted(name for name in os.listdir(renders.DIR)
+                       if not name.endswith(".part"))
+    except OSError:
+        return ()
+    out = []
+    for name in names:
+        try:
+            with open(os.path.join(renders.DIR, name), "rb") as fh:
+                dims = renders.image_dims(fh.read())
+        except OSError:
+            continue
+        out.append((name, dims))
+    return tuple(out)
+
+
 def _record(rid, status, fraction=1.0, steps=(20, 20), duration_s=84,
             model=_MODEL, error=None, output=None, dims=None):
     if status == "completed" and output is None:
-        # a completed render saved its image (the output icon's target)
-        output = (f"ComfyUI_{int(rid[-2:], 16):05d}_.png", "", "output")
+        # a completed render saved its image (the output icon's target):
+        # the real cache's files round-robin by record, else the
+        # invented name
+        cached = _cached_outputs()
+        if cached:
+            name, real_dims = cached[int(rid[-2:], 16) % len(cached)]
+            output = (name, "", "output")
+            dims = dims or real_dims
+        else:
+            output = (f"ComfyUI_{int(rid[-2:], 16):05d}_.png", "", "output")
     if status == "completed" and dims is None:
         dims = (1344, 768)
     return state.JobRecord(
