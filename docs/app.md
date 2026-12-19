@@ -404,7 +404,8 @@ before dispatch.
 | Intent | Mechanism |
 |---|---|
 | `SwapStart()` | detached spawn (`start_new_session`, appended to the directory's conventional `llama-swap.log`) of `llama-swap -config config.yaml` in `/mnt/AI/AI_Runtimes/llama-swap`; the spawned child is reaped by a daemon thread when it dies (an unreaped setsid child stays a zombie under perch); a pending "starting…" window covers the silence until `GET /health` answers (≤30 s). A `/health` answer at click time skips the spawn — swap came back on its own |
-| `SwapStop()` | the `:8080` listener's pid resolved via `ss -ltnp`, cmdline verified `llama-swap` before SIGTERM — no other instance (the `bella` swap on `:8000`) can ever be matched; verification failure refuses the kill |
+| `SwapStop()` | the `:8080` listener's pid resolved via `ss -ltnp`, cmdline verified `llama-swap` before SIGTERM — no other instance 
+
 | `Preload(id)` | `GET /props?model=<id>` — the child's 404 body is ignored: the load happens anyway (verified live) |
 | `Unload(id)` | `POST /api/models/unload/{id}` |
 | `UnloadAll()` | `POST /api/models/unload` — kills the persistent `embedding` too; the button label says so |

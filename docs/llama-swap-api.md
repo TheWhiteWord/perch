@@ -1,9 +1,9 @@
 # llama-swap API — the control surface (live-verified reference)
 
 **Target:** llama-swap **v279** (`8c8589e`, built 2026-12-04), the installed binary, run with the
-production config (`/mnt/AI/AI_Runtimes/llama-swap/config.yaml`, `:8080`, 8 models: 5 LLM on
-llama.cpp b13019, 3 audio.cpp; groups: persistent `embedding`, non-exclusive `Audio`, exclusive
-LLM/TTS — the fifth LLM, `qwen-35B-A3B`, was added to the config after the 2026-12-06 survey;
+production config (`/mnt/AI/AI_Runtimes/llama-swap/config.yaml`, `:8080`, 10 models: 6 LLM on
+llama.cpp b13019, 4 audio.cpp; routing: `capacity` router since 2026-12-14 (before: persistent
+`embedding` + non-exclusive `Audio` + exclusive LLM/TTS groups) — the fifth LLM, `qwen-35B-A3B`, was added to the config after the 2026-12-06 survey;
 count re-verified against the config 2026-12-14). **Everything below was executed against a live instance on 2026-12-06** unless marked
 *documented*. Route inventory cross-checked against v279's own source (read live through
 `/api/mcp` → `code__read`, `internal/server/server.go`).
@@ -23,7 +23,7 @@ scratch instance (`127.0.0.1:8181`, explicit
    Listen is a **`-listen` flag only**. Today it is harmless (config says `0.0.0.0:8080`,
    default is `:8080`), but any future port change via config would silently not happen.
    Not fixed during the survey (config owner's call).
-2. **Unload-all does NOT spare persistent-group members.** With `embedding` (persistent group)
+2. **Unload-all does NOT spare persistent-group members.
    loaded, `POST /api/models/unload` killed it like any other model (verified live). Affects the
    generation-script OOM guard (design: `docs/open/inference/oom-guard.md`): it will also drop
    `embedding` before a render; it reloads on the

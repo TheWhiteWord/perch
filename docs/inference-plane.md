@@ -29,15 +29,15 @@ start it and nothing loads until a request asks for it (verified).
   It is started on demand: from perch's Start button (user-initiated spawn,
   `task/integration-plan.md` → Stage 0 decisions) or by hand from a terminal.
   perch's own session autostart never starts it — perch boots as an observer
-  and shows "unreachable" with Start enabled until asked. An unrelated user
-  script (`~/.local/bin/bella`, the Bella voice assistant) runs its own swap
-  on `:8000` and `pkill`s any `llama-server` on exit — not part of this
-  plane, but it can disturb it.
+  and shows "unreachable" with Start enabled until asked. Nothing else on the
+  machine starts a second swap: the Bella voice assistant is now a pure
+  client of this plane (`http://127.0.0.1:8080/v1`, models configured in its
+  `.env`).
 - **Config quirks:** listen is a `-listen` flag only; the config's `server:` block
   is dead (harmless today — it coincides with the default `:8080`) — see
   `docs/open/inference/swap-config-dead-keys.md`. No profiles are defined
   (so `/api/profiles` is empty and `PUT /api/profiles/active` is unexercised).
-  `routing.router.use` defaults to `group`.
+  `routing.router.use` is `capacity`.
 - **Per-model `metadata`** is an arbitrary map that swap exposes verbatim in
   `/v1/models` under `meta.llamaswap` (a custom `type` key is overwritten by
   swap's internal `"model"` — use a different key name). Every model entry
@@ -47,26 +47,30 @@ start it and nothing loads until a request asks for it (verified).
   service stays up, config re-read, the panel's SSE reconnects pick the
   new inventory up).
 
-### The eight models
+### The ten models
 
-| Model id | Engine | Backend | Group | Notes |
+| Model id | Engine | Backend | vram (declared MiB) | Notes |
 |---|---|---|---|---|
-| `embedding` | llama.cpp | **CPU** (`--device none`) | persistent | zero VRAM (changed 2026-12-14 — was adaptive GPU/CPU); reloads in ~1 s |
-| `qwen-35B-A3B` | llama.cpp | GPU ~15 GiB | exclusive | vision; thinking on/off only |
-| `qwen-27B-Q2` | llama.cpp | GPU ~14 GiB | exclusive | thinking on/off |
-| `qwen-27B-IQ4` | llama.cpp | GPU | exclusive | thinking on/off |
-| `glm46v-vision` | llama.cpp | GPU ~10.2 GiB | exclusive | vision; thinking on/off only |
-| `pocket_tts` | audio.cpp | **CPU** | Audio (non-exclusive) | `--mode streaming`; voice alba default |
-| `qwen3_asr` | audio.cpp | **CPU** | Audio (non-exclusive) | Qwen3-ASR 0.6B Q8 |
-| `qwen3_tts` | audio.cpp | **GPU, BF16** | exclusive | ICL voice cloning |
+| `embedding` | llama.cpp | **CPU** (`--device none`) | 0 (no `capacities`) | zero VRAM (changed 2026-12-14 — was adaptive GPU/CPU); reloads in ~1 s |
+| `qwen-35B-A3B` | llama.cpp | GPU ~15 GiB | 15500 | vision; thinking on/off only |
+| `qwen-27B-Q2` | llama.cpp | GPU ~14 GiB | 14400 (measured 14399) | thinking on/off |
+| `qwen-27B-IQ4` | llama.cpp | GPU | 14500 (unmeasured, Q2 tier) | thinking on/off |
+| `glm46v-vision` | llama.cpp | GPU ~10.2 GiB | 10500 | vision; thinking on/off only |
+| `Gemma-4-E2B` | llama.cpp | GPU ~2.7 GiB | 3100 (measured 2726; E2B per-layer embeddings on CPU) | small chat LLM for Bella; thinking on/off; ~167 t/s |
+| `pocket_tts` | audio.cpp | **CPU** | 0 (no `capacities`) | `--mode streaming`; voice alba default |
+| `qwen3_asr` | audio.cpp | **CPU** | 0 (no `capacities`) | plane default; ~2.2 s warm per ~5 s clip |
+| `qwen3_asr_gpu` | audio.cpp | **GPU** | 1350 (measured ~1340) | realtime opt-in (Bella), selected by model id; 0.09-0.12 s warm; evict_cost 10, ~1 s reload; needs `--model-id` |
+| `qwen3_tts` | audio.cpp | **GPU, BF16, streaming** | 4500 (measured 4296; evict_cost 100) | `--mode streaming` since 2026-12-15; SSE TTFT 31-38 ms; whole-file requests still served (audiobook-safe, verified live) |
 
-- **Model-id convention:** swap ids match the audio.cpp family ids exactly, so
-  request bodies need no rewriting and `useModelName` is unnecessary.
+- **Model-id convention:** swap ids match the audio.cpp family ids exactly,
+  so request bodies need no rewriting and `useModelName` is unnecessary.
+  One exception: `qwen3_asr_gpu` carries `--model-id qwen3_asr_gpu` so the
+  upstream server advertises the same id (audiocpp validates the requested
+  id against its own identity — without the flag it answers "unknown model
+  id").
 - **Process layout:** one child process per model entry (audio.cpp can host
   multiple models per process — tested — but swap's unit is the model entry).
 - **CPU audio models are the point:** pocket_tts and qwen3_asr add zero VRAM
-  pressure and coexist with any LLM. `qwen3_tts` (~4 GiB GPU) is in the exclusive
-  group — it cannot share the 16 GiB card with the big LLMs.
 
 ## CUDA runtime — one story
 
