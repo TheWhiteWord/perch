@@ -142,13 +142,11 @@ def start(on_pending: Callable[[state.Pending | None], None],
         on_pending(None)  # came back by click time — nothing to do
         return
     on_pending(state.Pending.STARTING)
-    launcher = config.comfy_launcher()
-    if launcher is None:
-        print(
-            f"comfy start: launcher not found — set comfy_launcher in "
-            f"{config.CONFIG_PATH} (searched: config, ~/.local/bin, PATH)",
-            flush=True)
-        on_pending(None)  # the honest verdict is the stopped state
+    try:
+        launcher = config.comfy_launcher()
+    except config.ConfigError as e:
+        print(f"comfy start: {e} — set {e.key} in {config.CONFIG_PATH}", flush=True)
+        on_pending(None)
         return
     on_start_log(None)  # a new attempt invalidates the old failure
     os.makedirs(_LOG_DIR, exist_ok=True)
@@ -176,11 +174,14 @@ def stop() -> tuple[str, str] | None:
     alike (the CLI resolves and identity-proofs the port holder).
     Returns the typed refusal for the button feedback, None on
     success."""
-    cli = config.comfy_cli()
-    venv = config.comfy_venv()
-    if cli is None or venv is None:
+    try:
+        cli = config.comfy_cli()
+        venv = config.comfy_venv()
+    except config.ConfigError as e:
+        return ("comfy_cli_not_found", f"{e} — set {e.key} in {config.CONFIG_PATH}")
+    if venv is None:
         return ("comfy_cli_not_found",
-                f"comfy-cli not found — set comfy_cli (and comfy_venv) in "
+                "comfy_venv not derived — set comfy_venv in "
                 f"{config.CONFIG_PATH}")
     env = dict(os.environ, VIRTUAL_ENV=venv)
     proc = subprocess.run(

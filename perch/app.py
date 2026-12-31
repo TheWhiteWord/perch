@@ -22,7 +22,7 @@ from pathlib import Path
 
 from gi.repository import Adw, GdkX11, GLib, Gtk
 
-from perch import intents
+from perch import config, intents
 from perch.executors import comfy as comfy_exec
 from perch.executors import swap as swap_exec
 from perch.provider import Provider
@@ -30,6 +30,7 @@ from perch.provider_hub import ProviderHub
 from perch.provider_mock import MockProvider
 from perch.tray import TrayItem
 from perch.ui.panel import Panel
+from perch.ui.settings import SettingsPopover, SettingsSnapshot
 
 _APP_ID = "org.perch.Panel"
 _APP_ID_DEMO = "org.perch.PanelDemo"  # --demo: beside the installed app
@@ -150,6 +151,22 @@ class PerchApp(Adw.Application):
 
         overlay = Gtk.Overlay()
         overlay.set_child(self._panel)
+
+        settings_button = Gtk.Button()
+        settings_button.add_css_class("panel-settings")
+        settings_button.add_css_class("flat")
+        settings_button.set_has_frame(False)
+        settings_button.set_tooltip_text("Settings")
+        settings_button.set_icon_name("preferences-system-symbolic")
+        settings_button.set_halign(Gtk.Align.END)
+        settings_button.set_valign(Gtk.Align.START)
+        settings_button.set_margin_top(4)
+        # 16px close inset + 24px button + 8px gap: the gear sits just
+        # left of the X, not on top of it
+        settings_button.set_margin_end(48)
+        settings_button.connect("clicked", self._on_settings_clicked)
+        overlay.add_overlay(settings_button)
+        self._settings = SettingsPopover(self._save_settings)
         overlay.add_overlay(close)
         window.set_child(overlay)
         if self._demo:
@@ -340,6 +357,70 @@ class PerchApp(Adw.Application):
         # the tray menu's items follow the panel's state
         if self._tray is not None:
             self._tray.set_panel_visible(visible)
+
+    def _on_settings_clicked(self, _button: Gtk.Button | None = None) -> None:
+        self._settings.refresh(self._settings_snapshot())
+        self._settings.popup()
+
+    def _settings_snapshot(self) -> SettingsSnapshot:
+        raw_swap = config.read_swap_settings()
+        try:
+            swap = config.resolve_swap()
+            swap_values = (
+                str(swap.directory),
+                str(swap.binary),
+                str(swap.config),
+                str(swap.log),
+            )
+            swap_errors: tuple[str, ...] = ()
+        except config.ConfigError as e:
+            swap_values = tuple(
+                raw_swap.get(key, "")
+                for key in ("swap_dir", "swap_binary", "swap_config", "swap_log")
+            )
+            swap_errors = (f"{e.key}: {e.message}",)
+
+        raw_comfy = config.read_comfy_settings()
+        comfy_values: dict[str, str] = {}
+        comfy_errors: list[str] = []
+        for key in ("comfy_launcher", "comfy_cli", "comfy_venv"):
+            try:
+                value = getattr(config, key)()
+            except config.ConfigError as e:
+                comfy_values[key] = raw_comfy.get(key, "")
+                comfy_errors.append(f"{e.key}: {e.message}")
+                continue
+            comfy_values[key] = str(value) if value is not None else ""
+
+        return SettingsSnapshot(
+            swap_dir=swap_values[0],
+            swap_binary=swap_values[1],
+            swap_config=swap_values[2],
+            swap_log=swap_values[3],
+            comfy_launcher=comfy_values.get("comfy_launcher", ""),
+            comfy_cli=comfy_values.get("comfy_cli", ""),
+            comfy_venv=comfy_values.get("comfy_venv", ""),
+            errors=swap_errors + tuple(comfy_errors),
+        )
+
+    def _save_settings(
+        self,
+        directory: str,
+        launcher: str,
+        cli: str,
+    ) -> tuple[bool, str]:
+        if not directory:
+            return False, "swap_dir is required"
+        try:
+            config.write_swap_paths(directory=directory)
+            config.update_config_keys({
+                "comfy_launcher": launcher or None,
+                "comfy_cli": cli or None,
+            })
+        except (config.ConfigError, ValueError, OSError) as e:
+            return False, str(e)
+        self._settings.refresh(self._settings_snapshot(), "Saved.")
+        return True, "Saved."
 
     def _quit(self) -> None:
         # defer: this runs inside the D-Bus Event handler — the

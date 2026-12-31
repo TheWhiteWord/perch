@@ -79,22 +79,17 @@ def start_daemon(on_pending: Callable[[state.Pending | None], None]) -> None:
     if _health_answers():
         on_pending(None)  # swap came back by click time — nothing to do
         return
-    directory = config.swap_dir()
-    binary = config.swap_binary()
-    cfg = config.swap_config()
-    log_path = config.swap_log()
-    if None in (directory, binary, cfg, log_path):
-        print(
-            f"swap start: not configured — set swap_dir (and optionally "
-            f"swap_binary/swap_config/swap_log) in {config.CONFIG_PATH}",
-            flush=True)
+    try:
+        paths = config.resolve_swap()
+    except config.ConfigError as e:
+        print(f"swap start: {e} — set {e.key} in {config.CONFIG_PATH}", flush=True)
         on_pending(None)  # the honest verdict is the reachable state
         return
     on_pending(state.Pending.STARTING)
-    with open(directory / log_path, "ab") as log:
+    with open(paths.log, "ab") as log:
         proc = subprocess.Popen(  # start_new_session = setsid: survives perch
-            [binary, "-config", cfg],
-            cwd=str(directory), stdout=log, stderr=subprocess.STDOUT,
+            [str(paths.binary), "-config", str(paths.config)],
+            cwd=str(paths.directory), stdout=log, stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL, start_new_session=True,
         )
     # reap when it dies: an unreaped setsid child stays a zombie under

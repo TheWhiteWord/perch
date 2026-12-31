@@ -70,7 +70,7 @@ install:
 	@rm -rf $(DEST)/icons/app $(DEST)/icons/preview $(DEST)/icons/tools \
 		$(DEST)/icons/tray-ring
 	@rm -f $(DEST)/icons/README.md $(DEST)/icons/LICENSE-tabler-icons.txt
-	@printf '#!/bin/sh\n# perch — installed launcher (make install)\nPYTHONPATH="$(LIB)" exec /usr/bin/python3 -m perch "$$@"\n' > $(BINDIR)/perch
+	@printf '#!/bin/sh\n# perch — installed launcher (make install)\nPYTHONPATH="$(LIB)" exec env -u LD_LIBRARY_PATH /usr/bin/python3 -m perch "$$@"\n' > $(BINDIR)/perch
 	@chmod +x $(BINDIR)/perch
 	@cp assets/perch.desktop $(APPS)/
 	@cp assets/perch-autostart.desktop $(AUTOSTART)/

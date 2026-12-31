@@ -394,6 +394,15 @@ captured log is the active diagnostic); `pending` → "starting…".
 
 Two pure-UI toggles (Models / More expansion) emit nothing.
 
+**Settings** — the gear in the panel header (left of the close X) opens
+a window. Only `swap_dir`, `comfy_launcher` and `comfy_cli` are
+editable; the swap binary/config/log and the ComfyUI venv are derived by
+the resolver and not shown. Save writes those keys to
+`~/.config/perch/perch.toml` atomically, preserving the rest of the file;
+the resolver fills every other path from it. `swap_dir` is required;
+empty ComfyUI values are removed so auto-discovery is used.
+`swap_dir` is required. Errors name the key and the config path.
+
 ## Executors
 
 `perch/executors/` — one function per intent, called by `app.py` on a
@@ -403,7 +412,7 @@ before dispatch.
 
 | Intent | Mechanism |
 |---|---|
-| `SwapStart()` | detached spawn (`start_new_session`, appended to the directory's conventional `llama-swap.log`) of `llama-swap -config config.yaml` in `/mnt/AI/AI_Runtimes/llama-swap`; the spawned child is reaped by a daemon thread when it dies (an unreaped setsid child stays a zombie under perch); a pending "starting…" window covers the silence until `GET /health` answers (≤30 s). A `/health` answer at click time skips the spawn — swap came back on its own |
+| `SwapStart()` | detached spawn (`start_new_session`, appended to the directory's conventional `llama-swap.log`) of `llama-swap -config config.yaml` in the configured `swap_dir`; the spawned child is reaped by a daemon thread when it dies (an unreaped setsid child stays a zombie under perch); a pending "starting…" window covers the silence until `GET /health` answers (≤30 s). A `/health` answer at click time skips the spawn — swap came back on its own |
 | `SwapStop()` | the `:8080` listener's pid resolved via `ss -ltnp`, cmdline verified `llama-swap` before SIGTERM — no other instance 
 
 | `Preload(id)` | `GET /props?model=<id>` — the child's 404 body is ignored: the load happens anyway (verified live) |
@@ -418,7 +427,7 @@ link, same worker-thread dispatch:
 
 | Intent | Mechanism |
 |---|---|
-| `ComfyStart()` | detached spawn (`start_new_session`) of `~/.local/bin/comfyui`, output appended to `~/.local/state/perch/comfyui.log`; a pending "starting…" window covers the silence until `GET /system_stats` answers (≤30 s, ~9–12 s typical). A 200 at click time skips the spawn — ComfyUI came back on its own. A timeout shows the in-section failed-start notice whose "start log" link opens the captured log — the only why-did-it-fail surface |
+| `ComfyStart()` | detached spawn (`start_new_session`) of the configured ComfyUI launcher (default `~/.local/bin/comfyui`), output appended to `~/.local/state/perch/comfyui.log`; a pending "starting…" window covers the silence until `GET /system_stats` answers (≤30 s, ~9–12 s typical). A 200 at click time skips the spawn — ComfyUI came back on its own. A timeout shows the in-section failed-start notice whose "start log" link opens the captured log — the only why-did-it-fail surface |
 | `ComfyStop()` | the comfy-mcp venv comfy-cli (`comfy stop --port 8188`, identity-proofed by the CLI itself); the typed envelope's refusal (`port_not_listening`, `unverified_process`) becomes the section's exact feedback |
 | `ComfyRestart()` | stop, then start; a port held by a non-ComfyUI process (`unverified_process`) skips the start — spawning into a held port would only produce a second failed server |
 | `OpenComfyUi()` | `xdg-open http://127.0.0.1:8188` |
