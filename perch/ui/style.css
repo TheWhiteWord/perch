@@ -41,9 +41,23 @@ window.background {
   background-color: alpha(@window_fg_color, 0.08);
 }
 
-/* settings popover — a compact form, not a second panel */
+/* settings popover — the panel's own card language, anchored to the
+   gear button. The theme paints the surface on the popover's contents
+   node (the popover node itself stays transparent), so the card class
+   on the popover scopes the rules there; the arrow is disabled in code
+   (set_has_arrow) — the theme's opaque arrow would read as a second
+   surface against the translucent card */
+popover.settings-card > contents {
+  padding: 0;
+  background-color: alpha(@window_bg_color, 0.85);
+  border: 1px solid alpha(@window_fg_color, 0.1);
+  border-radius: 14px;
+  box-shadow: none;
+  color: @window_fg_color;
+}
 .settings-popover {
-  min-width: 320px;
+  min-width: 300px;
+  padding: 12px 14px;
 }
 .settings-title {
   font-size: 1.1em;

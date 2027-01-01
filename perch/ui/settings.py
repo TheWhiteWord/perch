@@ -27,25 +27,28 @@ class SettingsSnapshot:
 
 
 class SettingsPopover:
-    def __init__(self, on_save) -> None:
+    def __init__(self, anchor: Gtk.Widget, on_save) -> None:
         self._on_save = on_save
         self._snapshot = SettingsSnapshot()
-        self._window = Gtk.Window()
-        self._window.set_decorated(False)
-        self._window.set_resizable(False)
-        self._window.set_default_size(380, -1)
-        self._window.connect("close-request", lambda _w: self._window.hide() or False)
-        self._build(self._window)
+        # anchored to the gear button: the compositor places the card
+        # next to the panel, where a free-floating window landed
+        # anywhere the WM felt like. GTK4 anchors a popover by making
+        # it a child of the anchor widget (set_relative_to is GTK3)
+        self._popover = Gtk.Popover()
+        self._popover.set_parent(anchor)
+        self._popover.set_autohide(True)
+        self._popover.add_css_class("settings-card")
+        # no arrow: the theme paints it in the opaque popover color,
+        # which would read as a second surface against the translucent
+        # card (.settings-card in style.css)
+        self._popover.set_has_arrow(False)
+        self._build(self._popover)
         self.refresh(self._snapshot)
 
-    def _build(self, window: Gtk.Window) -> None:
+    def _build(self, popover: Gtk.Popover) -> None:
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         content.add_css_class("settings-popover")
-        content.set_margin_top(12)
-        content.set_margin_bottom(12)
-        content.set_margin_start(14)
-        content.set_margin_end(14)
-        window.set_child(content)
+        popover.set_child(content)
 
         title = Gtk.Label(label="Settings")
         title.add_css_class("settings-title")
@@ -60,6 +63,10 @@ class SettingsPopover:
         hint.set_xalign(0)
         hint.set_wrap(True)
         hint.set_wrap_mode(Gtk.WrapMode.WORD)
+        # a wrapped label's natural width is its full unwrapped text,
+        # which would size the popover to 500+px; cap it near the
+        # entries' width so the card stays compact
+        hint.set_max_width_chars(40)
         content.append(hint)
 
         swap_dir = self._entry()
@@ -111,19 +118,19 @@ class SettingsPopover:
         content.append(actions)
 
     def popup(self) -> None:
-        self._window.present()
+        self._popover.popup()
 
     def popdown(self) -> None:
-        self._window.hide()
+        self._popover.popdown()
 
     @property
-    def popover(self) -> Gtk.Window:
-        return self._window
+    def popover(self) -> Gtk.Popover:
+        return self._popover
 
     def _entry(self, *, editable: bool = True) -> Gtk.Entry:
         entry = Gtk.Entry()
         entry.set_hexpand(True)
-        entry.set_width_chars(36)
+        entry.set_width_chars(32)
         entry.set_editable(editable)
         entry.add_css_class("settings-entry")
         return entry
@@ -150,6 +157,7 @@ class SettingsPopover:
                 detail.set_xalign(0)
                 detail.set_wrap(True)
                 detail.set_wrap_mode(Gtk.WrapMode.WORD)
+                detail.set_max_width_chars(40)
                 row.append(detail)
             box.append(row)
         return box

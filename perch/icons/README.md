@@ -1,6 +1,6 @@
 # perch icon set
 
-23 GNOME symbolic icons, one full-colour app icon, tray-ring notes.
+24 GNOME symbolic icons, one full-colour app icon, tray-ring notes.
 
 ## Install
 
@@ -48,12 +48,13 @@
 | perch-paused-banner | media-playback-pause | pause (own file, slightly heavier for ~13 px) |
 | perch-warning | dialog-warning | triangle with mark |
 | perch-terminal | utilities-terminal | prompt `>_` |
+| perch-settings | preferences-system-symbolic | gear (tabler settings) |
 
 All files are named `perch-<name>-symbolic.svg`.
 
 ## Contents
 
-- `icons/` the 22 symbolic icons
+- `icons/` the 23 symbolic icons
 - `app/` full-colour app icon: `hicolor/scalable/apps/perch.svg`, PNGs at
   256/128/64/48/32, and `perch-512-master.svg`
 - `tray-ring/` geometry and palette notes plus a reference render

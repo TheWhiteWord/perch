@@ -40,6 +40,7 @@ ICONS = {
     "perch-paused-banner":  ("player-pause", 1.75),   # own file; heavier for ~13 px use
     "perch-warning":        ("alert-triangle", DEFAULT_W),
     "perch-terminal":       ("terminal", DEFAULT_W),
+    "perch-settings":       ("settings", DEFAULT_W),
 }
 
 def sample(sub, per_seg=48):

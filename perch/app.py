@@ -157,7 +157,7 @@ class PerchApp(Adw.Application):
         settings_button.add_css_class("flat")
         settings_button.set_has_frame(False)
         settings_button.set_tooltip_text("Settings")
-        settings_button.set_icon_name("preferences-system-symbolic")
+        settings_button.set_icon_name("perch-settings-symbolic")
         settings_button.set_halign(Gtk.Align.END)
         settings_button.set_valign(Gtk.Align.START)
         settings_button.set_margin_top(4)
@@ -166,7 +166,7 @@ class PerchApp(Adw.Application):
         settings_button.set_margin_end(48)
         settings_button.connect("clicked", self._on_settings_clicked)
         overlay.add_overlay(settings_button)
-        self._settings = SettingsPopover(self._save_settings)
+        self._settings = SettingsPopover(settings_button, self._save_settings)
         overlay.add_overlay(close)
         window.set_child(overlay)
         if self._demo:
