@@ -126,6 +126,11 @@ swap_dir = "/home/you/llama-swap"
 #comfy_cli = "/home/you/.local/share/your-venv/bin/comfy"
 ```
 
+The same file is editable from the panel itself: the gear button at the
+card's top-right (next to the X) opens a small settings card beside the
+panel — it edits `swap_dir`, `comfy_launcher` and `comfy_cli`, and Save
+writes them to `perch.toml` (re-read per action, so no restart needed).
+
 ## Run
 
 From the repo root, system Python:

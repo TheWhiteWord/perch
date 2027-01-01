@@ -91,6 +91,25 @@ clear stdout line names the exact key to set, a comfy stop refusal
 swap start resolves to the honest reachable state — never a silent
 no-op.
 
+## Settings
+
+The gear button at the card's top-right, next to the floating X (icon
+`perch-settings-symbolic`, generated with the rest of the set from the
+Tabler `settings` glyph), opens a compact settings popover **beside**
+the panel, never on top of it: on each open the side is picked from the
+room left on the panel's own monitor (X11: the window's position measured
+against the monitor geometry; Wayland: the compositor owns the panel's
+position, so the card goes left, the panel's home side). The card has
+its own round X as well as Cancel/Save, and renders in the panel's own
+card language (translucent rounded surface, same tokens as `.panel`).
+
+It edits the three user-set keys — `swap_dir` (required),
+`comfy_launcher`, `comfy_cli`; everything else stays derived or
+discovered. Save writes the keys to `~/.config/perch/perch.toml`
+through the app, which owns I/O; the config is re-read per action, so a
+save applies without restarting perch. Validation failures (e.g. an
+empty `swap_dir`) render inline in the card.
+
 The panel is a popover-shaped shell: an undecorated window whose background
 is transparent, with the panel drawn as a rounded translucent card
 (background at 85% — the desktop shows through slightly). The app name is
