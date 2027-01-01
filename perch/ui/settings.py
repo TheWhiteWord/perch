@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from gi.repository import Gtk
+from gi.repository import Gdk, Gtk
 
 
 @dataclass(frozen=True)
@@ -50,24 +50,25 @@ class SettingsPopover:
         content.add_css_class("settings-popover")
         popover.set_child(content)
 
+        # header row: title left, the panel's own round X chip right —
+        # the card's way out (while the popover's grab is up, the panel's
+        # X swallows the click, so the card needs its own close)
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         title = Gtk.Label(label="Settings")
         title.add_css_class("settings-title")
         title.set_xalign(0)
-        content.append(title)
-
-        hint = Gtk.Label(
-            label="Only swap_dir, comfy_launcher and comfy_cli are editable; "
-            "the app derives the rest."
-        )
-        hint.add_css_class("detail")
-        hint.set_xalign(0)
-        hint.set_wrap(True)
-        hint.set_wrap_mode(Gtk.WrapMode.WORD)
-        # a wrapped label's natural width is its full unwrapped text,
-        # which would size the popover to 500+px; cap it near the
-        # entries' width so the card stays compact
-        hint.set_max_width_chars(40)
-        content.append(hint)
+        title.set_hexpand(True)
+        header.append(title)
+        close = Gtk.Button()
+        close.add_css_class("panel-close")
+        close.add_css_class("flat")
+        close.set_has_frame(False)
+        close.set_icon_name("perch-close-symbolic")
+        close.set_tooltip_text("Close")
+        close.set_valign(Gtk.Align.CENTER)
+        close.connect("clicked", lambda *_: self.popdown())
+        header.append(close)
+        content.append(header)
 
         swap_dir = self._entry()
         self._swap_dir = swap_dir
@@ -75,7 +76,7 @@ class SettingsPopover:
             "llama-swap",
             [
                 ("swap_dir (required)", swap_dir,
-                 "The directory holding llama-swap and config.yaml."),
+                 "Holds llama-swap and its config.yaml."),
             ],
         ))
 
@@ -87,10 +88,9 @@ class SettingsPopover:
             "ComfyUI",
             [
                 ("comfy_launcher", comfy_launcher,
-                 "Auto-discovered when blank; set only if it is not in "
-                 "~/.local/bin or PATH."),
+                 "Auto-discovered when blank."),
                 ("comfy_cli", comfy_cli,
-                 "Auto-discovered when blank; the venv is derived from it."),
+                 "Auto-discovered when blank; the venv derives from it."),
             ],
         ))
 
@@ -109,8 +109,10 @@ class SettingsPopover:
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         actions.set_halign(Gtk.Align.END)
         cancel = Gtk.Button(label="Cancel")
+        cancel.add_css_class("settings-btn")
         cancel.connect("clicked", lambda _button: self.popdown())
         save = Gtk.Button(label="Save")
+        save.add_css_class("settings-btn")
         save.add_css_class("suggested-action")
         save.connect("clicked", self._save_clicked)
         actions.append(cancel)
@@ -126,6 +128,22 @@ class SettingsPopover:
     @property
     def popover(self) -> Gtk.Popover:
         return self._popover
+
+    def place_beside(self, window_width: int, side: Gtk.PositionType) -> None:
+        """Aim the popover at the panel window's near/far edge — expressed
+        in the anchor button's own coordinates — so the card opens BESIDE
+        the panel, never on top of it. The gear sits 72px in from the
+        window's right edge (app.py: margin_end 48 + a 24px button)."""
+        button_left_in_window = window_width - 72
+        edge_x = 72 if side is Gtk.PositionType.RIGHT else -button_left_in_window
+        # boxed kwargs are ignored by PyGObject — set the fields directly
+        rect = Gdk.Rectangle()
+        rect.x = edge_x
+        rect.y = 0
+        rect.width = 1
+        rect.height = 28
+        self._popover.set_pointing_to(rect)
+        self._popover.set_position(side)
 
     def _entry(self, *, editable: bool = True) -> Gtk.Entry:
         entry = Gtk.Entry()

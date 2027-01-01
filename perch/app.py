@@ -35,6 +35,7 @@ from perch.ui.settings import SettingsPopover, SettingsSnapshot
 _APP_ID = "org.perch.Panel"
 _APP_ID_DEMO = "org.perch.PanelDemo"  # --demo: beside the installed app
 _WINDOW_WIDTH = 348  # the mockup's 320px popover + window padding
+_SETTINGS_CARD_WIDTH = 340  # measured settings card width + slack
 _ICONS_DIR = Path(__file__).resolve().parent / "icons"
 _STYLE = Path(__file__).resolve().parent / "ui" / "style.css"
 
@@ -79,22 +80,48 @@ class _XSizeHints(ctypes.Structure):
     )
 
 
-def _x11_move(xid: int, x: int, y: int) -> None:
+def _xlib_load():
     global _xlib
-    if _xlib is None:
-        lib = ctypes.CDLL(ctypes.util.find_library("X11"))
-        lib.XOpenDisplay.restype = ctypes.c_void_p
-        lib.XMoveWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int]
-        lib.XSetWMNormalHints.argtypes = [
-            ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(_XSizeHints)]
-        _xlib = lib
-    dpy = _xlib.XOpenDisplay(None)
-    _xlib.XMoveWindow(dpy, xid, x, y)
+    if _xlib is not None:
+        return _xlib
+    lib = ctypes.CDLL(ctypes.util.find_library("X11"))
+    lib.XOpenDisplay.restype = ctypes.c_void_p
+    lib.XMoveWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int]
+    lib.XSetWMNormalHints.argtypes = [
+        ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(_XSizeHints)]
+    lib.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+    lib.XDefaultRootWindow.restype = ctypes.c_ulong
+    lib.XTranslateCoordinates.argtypes = [
+        ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_int, ctypes.c_int,
+        ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int),
+        ctypes.POINTER(ctypes.c_ulong)]
+    lib.XFlush.argtypes = [ctypes.c_void_p]
+    _xlib = lib
+    return lib
+
+
+def _x11_move(xid: int, x: int, y: int) -> None:
+    lib = _xlib_load()
+    dpy = lib.XOpenDisplay(None)
+    lib.XMoveWindow(dpy, xid, x, y)
     hints = _XSizeHints()
     hints.flags = _US_POSITION
     hints.x, hints.y = x, y
-    _xlib.XSetWMNormalHints(dpy, xid, ctypes.byref(hints))
-    _xlib.XFlush(dpy)
+    lib.XSetWMNormalHints(dpy, xid, ctypes.byref(hints))
+    lib.XFlush(dpy)
+
+
+def _x11_window_pos(xid: int) -> tuple[int, int]:
+    """Absolute root-relative position of a client window (X11 only)."""
+    lib = _xlib_load()
+    dpy = lib.XOpenDisplay(None)
+    root = lib.XDefaultRootWindow(dpy)
+    x, y = ctypes.c_int(), ctypes.c_int()
+    child = ctypes.c_ulong()
+    lib.XTranslateCoordinates(dpy, xid, root, 0, 0,
+                              ctypes.byref(x), ctypes.byref(y), ctypes.byref(child))
+    lib.XFlush(dpy)
+    return x.value, y.value
 
 
 class PerchApp(Adw.Application):
@@ -360,7 +387,37 @@ class PerchApp(Adw.Application):
 
     def _on_settings_clicked(self, _button: Gtk.Button | None = None) -> None:
         self._settings.refresh(self._settings_snapshot())
+        window = self._window
+        width = (window.get_width() if window is not None else 0) or _WINDOW_WIDTH
+        self._settings.place_beside(width, self._settings_side())
         self._settings.popup()
+
+    def _settings_side(self) -> Gtk.PositionType:
+        """The card opens BESIDE the panel, on the side with room on the
+        panel's own monitor: at the screen's right edge that is the
+        panel's left, with space to the right it is the panel's right."""
+        window = self._window
+        if window is None:
+            return Gtk.PositionType.LEFT
+        surface = window.get_surface()
+        if not isinstance(surface, GdkX11.X11Surface):
+            # Wayland: the compositor owns the panel's position; its home
+            # is the top-right corner, so the card goes to its left
+            return Gtk.PositionType.LEFT
+        x, _y = _x11_window_pos(surface.get_xid())
+        display = window.get_display()
+        monitor = display.get_monitor_at_surface(surface)
+        if monitor is None:
+            monitors = display.get_monitors()
+            if monitors.get_n_items() > 0:
+                monitor = monitors.get_item(0)
+        if monitor is None:
+            return Gtk.PositionType.LEFT
+        geo = monitor.get_geometry()
+        room_right = geo.x + geo.width - (x + window.get_width())
+        if room_right >= _SETTINGS_CARD_WIDTH:
+            return Gtk.PositionType.RIGHT
+        return Gtk.PositionType.LEFT
 
     def _settings_snapshot(self) -> SettingsSnapshot:
         raw_swap = config.read_swap_settings()
